@@ -1,4 +1,4 @@
-const metrics = [
+export const metrics = [
   "active_users",
   "active_projects",
   "new_projects",

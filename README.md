@@ -28,20 +28,21 @@ the Postgres from Docker, and remove them again.
 
 ## Find your way
 
-| Where                                | What                                                   |
-| ------------------------------------ | ------------------------------------------------------ |
-| `src/app/`                           | Pages and endpoints                                    |
-| `src/figures/`                       | Sending, storing and reading figures                   |
-| `src/periods/`                       | The rules for days, weeks, months and quarters         |
-| `src/products/`                      | Products and their tokens                              |
-| `src/database/`                      | The connection to the database, and running migrations |
-| `migrations/`                        | The SQL that makes the tables                          |
-| `src/api/`                           | What all endpoints share                               |
-| `src/security/`                      | Security headers                                       |
-| `tests/`                             | Tests that run against the built site                  |
-| [`SECURITY.md`](SECURITY.md)         | How we protect the system, and how to report a problem |
-| [`docs/decisions/`](docs/decisions/) | Why the system is built this way                       |
-| [`AGENTS.md`](AGENTS.md)             | How we work, for people and AI tools                   |
+| Where                                | What                                                     |
+| ------------------------------------ | -------------------------------------------------------- |
+| `src/app/`                           | Pages and endpoints                                      |
+| `src/figures/`                       | Sending, storing and reading figures                     |
+| `src/periods/`                       | The rules for days, weeks, months and quarters           |
+| `src/products/`                      | Products and their tokens                                |
+| `src/database/`                      | The connection to the database, and running migrations   |
+| `migrations/`                        | The SQL that makes the tables                            |
+| `src/api/`                           | What all endpoints share                                 |
+| [`openapi.json`](openapi.json)       | The exact description of the API, for tools like Postman |
+| `src/security/`                      | Security headers                                         |
+| `tests/`                             | Tests that run against the built site                    |
+| [`SECURITY.md`](SECURITY.md)         | How we protect the system, and how to report a problem   |
+| [`docs/decisions/`](docs/decisions/) | Why the system is built this way                         |
+| [`AGENTS.md`](AGENTS.md)             | How we work, for people and AI tools                     |
 
 The requirements, the API specification and the threat model are kept outside the repository. Ask a
 maintainer if you need them.
