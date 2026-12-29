@@ -1,6 +1,6 @@
 # 3. We use Next.js
 
-**Status:** proposed, 29 December 2026
+**Status:** accepted, 29 December 2026
 
 ## Why
 

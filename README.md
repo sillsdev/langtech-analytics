@@ -7,7 +7,7 @@ The project is at the start: the setup is here, and the API comes next.
 
 ## Run it
 
-You need [Node.js 24](https://nodejs.org), [pnpm](https://pnpm.io/installation) and
+You need [Node.js 26](https://nodejs.org), [pnpm](https://pnpm.io/installation) and
 [Gitleaks](https://github.com/gitleaks/gitleaks#installing).
 
 ```bash
