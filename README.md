@@ -7,22 +7,33 @@ The project is at the start: the setup is here, and the API comes next.
 
 ## Run it
 
-You need [Node.js 26](https://nodejs.org), [pnpm](https://pnpm.io/installation) and
-[Gitleaks](https://github.com/gitleaks/gitleaks#installing).
+You need [Node.js 26](https://nodejs.org), [pnpm](https://pnpm.io/installation),
+[Gitleaks](https://github.com/gitleaks/gitleaks#installing) and
+[Docker](https://docs.docker.com/get-started/get-docker/), which runs the Postgres database.
 
 ```bash
 pnpm install
+cp .env.example .env
+docker compose up --detach --wait
+pnpm db:migrate
 pnpm dev
 ```
 
+`pnpm products` shows how to add a product and make a token for it.
+
 `pnpm check` runs formatting, linting, types, tests and the build. A pull request must pass it, and
-is also scanned for secrets, weak packages and unsafe code.
+is also scanned for secrets, weak packages and unsafe code. The tests make their own databases in
+the Postgres from Docker, and remove them again.
 
 ## Find your way
 
 | Where                                | What                                                   |
 | ------------------------------------ | ------------------------------------------------------ |
 | `src/app/`                           | Pages and endpoints                                    |
+| `src/periods/`                       | The rules for days, weeks, months and quarters         |
+| `src/products/`                      | Products and their tokens                              |
+| `src/database/`                      | The tables, and the connection to them                 |
+| `migrations/`                        | The SQL that makes the tables                          |
 | `src/security/`                      | Security headers                                       |
 | `tests/`                             | Tests that run against the built site                  |
 | [`SECURITY.md`](SECURITY.md)         | How we protect the system, and how to report a problem |
