@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { request } from "node:http";
 import { createServer } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { fixedSecurityHeaders } from "@/security/headers";
@@ -11,7 +12,8 @@ beforeAll(async () => {
   address = `http://127.0.0.1:${String(port)}`;
   site = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
     stdio: "inherit",
-    env: { ...process.env, NODE_ENV: "production" },
+    // No test here gets as far as the database, so there is none at this address.
+    env: { ...process.env, NODE_ENV: "production", DATABASE_URL: "postgres://localhost:1/none" },
   });
   await vi.waitFor(() => fetch(address), { timeout: 30_000, interval: 200 });
 }, 35_000);
@@ -49,6 +51,44 @@ describe("the built site", () => {
     const response = await fetch(address);
 
     expect(response.headers.get("Cache-Control")).toContain("no-store");
+  });
+});
+
+describe("the API in the built site", () => {
+  const path = "/v1/products/maple/figures/month/2026-10";
+
+  it.each(["GET", "PUT"])("refuses a %s request without a token", async (method) => {
+    const response = await fetch(address + path, { method });
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("refuses a sender without a token before the body has arrived", async () => {
+    const status = await new Promise((resolve, reject) => {
+      const sending = request(address + path, {
+        method: "PUT",
+        headers: { "Content-Length": 9_000_000 },
+      });
+      sending.on("response", (response) => {
+        resolve(response.statusCode);
+        sending.destroy();
+      });
+      sending.on("error", reject);
+      sending.write("{");
+    });
+
+    expect(status).toBe(401);
+  });
+
+  it("allows a browser to load nothing for an answer of the API", async () => {
+    const policy = (await fetch(address + path)).headers.get("Content-Security-Policy");
+
+    expect(policy).toBe("default-src 'none'; frame-ancestors 'none'");
+  });
+
+  it.each(["POST", "PATCH", "DELETE"])("has no %s request", async (method) => {
+    expect((await fetch(address + path, { method })).status).toBe(405);
   });
 });
 

@@ -14,4 +14,6 @@ export function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: "/((?!_next/static|_next/image).*)" };
+// Not for the API. It has no scripts, and before a proxy Next.js first takes in the whole request, so
+// anyone without a token could keep the server busy with large ones.
+export const config = { matcher: "/((?!v1/|_next/static|_next/image).*)" };

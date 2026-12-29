@@ -1,4 +1,4 @@
-/** Headers that are the same for every response. The content security policy differs per request. */
+/** Headers that are the same for every response. Pages also get a policy that differs per request. */
 export const fixedSecurityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -8,6 +8,12 @@ export const fixedSecurityHeaders = [
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   { key: "X-Robots-Tag", value: "noindex, nofollow" },
 ];
+
+/** The API answers with data, so a browser that opens it has nothing to load. */
+export const apiSecurityPolicy = {
+  key: "Content-Security-Policy",
+  value: "default-src 'none'; frame-ancestors 'none'",
+};
 
 /**
  * Allows only scripts that carry this request's nonce, so an injected script does not run.
