@@ -90,10 +90,11 @@ export async function loadReview(
   const lastFive = [-4, -3, -2, -1, 0].map((quarters) => moveQuarter(period, quarters));
   const from = moveQuarter(period, -4);
   const until = moveQuarter(period, 1);
-  const sent = (await figuresBetween(database, [product.id], from, until)).get(product.id) ?? [];
+  // Before the figures, or someone could approve figures that arrived in between and that they didn't see.
   const state = (await approvalStates(database, [product.id]))
     .get(product.id)
     ?.get(period.firstDay);
+  const sent = (await figuresBetween(database, [product.id], from, until)).get(product.id) ?? [];
   const status: Status = state?.status ?? "nothing received";
   const settings = (await metricSettings(database, [product.id])).get(product.id) ?? {};
 

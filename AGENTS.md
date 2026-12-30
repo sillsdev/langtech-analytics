@@ -9,8 +9,8 @@ it.
 - **Period:** a day, a week from Monday to Sunday, a month, or an SIL fiscal quarter such as FY27Q1,
   which is October to December 2026.
 - **Figure:** one whole number, for one metric of one product in one period.
-- **Role:** what someone may do, for the whole system or for one product. Nobody sees or does anything
-  without one, colleagues included. `src/people/permissions.ts` has the roles.
+- **Role:** what someone may do, for the whole system or for one product. Someone who signs in without
+  one gets no access, colleagues included. `src/people/permissions.ts` has the roles.
 - **Draft, owner approved, department approved:** how far a figure is. Owner approved means that it is
   ready for the department to check. Only department approved figures may be shown to people without a
   role, which includes everyone outside SIL.
