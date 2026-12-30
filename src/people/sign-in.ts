@@ -11,11 +11,16 @@ const cookieName = "development-person";
  */
 export const maySignInAsAnyone = () => process.env.NODE_ENV === "development";
 
-/** Who is signed in, with the roles they have now. Sends everyone else to the sign-in page. */
+/**
+ * Who is signed in, with the roles they have now. Every page and action asks this first, so nothing is
+ * open to someone who isn't signed in or has no role.
+ */
 export async function requirePerson(database: Pool) {
   const email = maySignInAsAnyone() ? (await cookies()).get(cookieName)?.value : undefined;
   const person = email === undefined ? undefined : await findPerson(database, email);
-  return person ?? redirect("/sign-in");
+  if (!person) redirect("/sign-in");
+  if (person.roles.length === 0) redirect("/no-access");
+  return person;
 }
 
 export async function signInAs(database: Pool, email: string) {

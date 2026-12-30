@@ -2,8 +2,8 @@
 export type Role =
   { role: "administrator" | "approver" } | { role: "owner" | "member"; productId: number };
 
-/** Whether someone may see the figures of a product that nobody has approved yet. */
-export const maySeeDrafts = (roles: Role[], productId: number) =>
+/** Whether someone may see the figures of a product, approved or not. */
+export const maySeeFigures = (roles: Role[], productId: number) =>
   roles.some((role) => {
     switch (role.role) {
       case "administrator":
