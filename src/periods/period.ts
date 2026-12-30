@@ -49,6 +49,33 @@ export function hasEnded(period: Period, now: Date): boolean {
   return now >= startOfNext(period);
 }
 
+/** The quarter that this moment falls in. */
+export function quarterOf(date: Date): Period {
+  const firstMonth = Math.floor(date.getUTCMonth() / 3) * 3;
+  return {
+    kind: "quarter",
+    firstDay: dayOf(new Date(Date.UTC(date.getUTCFullYear(), firstMonth))),
+  };
+}
+
+/** The quarter that many quarters later, or earlier when the number is negative. */
+export const moveQuarter = (quarter: Period, quarters: number): Period => ({
+  kind: "quarter",
+  firstDay: monthsLater(quarter.firstDay, quarters * 3),
+});
+
+export const monthsOf = (quarter: Period): Period[] =>
+  [0, 1, 2].map((months) => ({ kind: "month", firstDay: monthsLater(quarter.firstDay, months) }));
+
+export function daysOf(month: Period): Period[] {
+  const end = startOfNext(month);
+  const days: Period[] = [];
+  for (const day = startOf(month.firstDay); day < end; day.setUTCDate(day.getUTCDate() + 1)) {
+    days.push({ kind: "day", firstDay: dayOf(day) });
+  }
+  return days;
+}
+
 const found = (kind: PeriodKind, firstDay: string): Result => ({ period: { kind, firstDay } });
 
 function parseWeek(text: string): Result {
@@ -70,7 +97,8 @@ function parseQuarter(text: string): Result {
   return found("quarter", dayOf(new Date(Date.UTC(2000 + year, firstMonth))));
 }
 
-function quarterName(firstDay: string): string {
+/** The name of the quarter that starts on this day, such as FY27Q1. */
+export function quarterName(firstDay: string): string {
   const date = startOf(firstDay);
   date.setUTCMonth(date.getUTCMonth() + monthsFromOctoberToJanuary);
   const year = String(date.getUTCFullYear()).slice(2);
@@ -100,6 +128,12 @@ function mondayOf(day: string): string {
   const date = startOf(day);
   const daysSinceMonday = (date.getUTCDay() + 6) % 7;
   date.setUTCDate(date.getUTCDate() - daysSinceMonday);
+  return dayOf(date);
+}
+
+function monthsLater(firstDay: string, months: number): string {
+  const date = startOf(firstDay);
+  date.setUTCMonth(date.getUTCMonth() + months);
   return dayOf(date);
 }
 

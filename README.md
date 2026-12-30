@@ -3,8 +3,8 @@
 Collects usage totals from SIL Language Technology products, lets product owners review and approve
 them, and shows them in dashboards. It replaces a spreadsheet that teams fill in by hand.
 
-The project is at the start: products can send their figures. Reviewing them and the dashboards come
-next.
+The project is at the start: products can send their figures, and people with a role for a product can
+see them. Approving figures and the dashboards come next.
 
 ## Run it
 

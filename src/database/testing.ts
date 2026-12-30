@@ -16,7 +16,8 @@ export async function emptyDatabase(): Promise<Pool> {
   const admin = connect(`${server}/postgres`);
   // eslint-disable-next-line no-restricted-syntax -- A name can't be a value, and we made it here.
   await admin.query(`create database ${name}`);
-  const pool = connect(`${server}/${name}`);
+  // Far from UTC, so that a query that forgets to ask for UTC gives another day.
+  const pool = connect(`${server}/${name}?options=-c%20timezone%3DPacific/Auckland`);
   afterAll(async () => {
     await pool.end();
     // eslint-disable-next-line no-restricted-syntax -- The same name as above.

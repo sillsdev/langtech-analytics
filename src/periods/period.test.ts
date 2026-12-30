@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { hasEnded, parsePeriod, periodAddress, type Period } from "./period";
+import {
+  quarterOf,
+  daysOf,
+  hasEnded,
+  monthsOf,
+  moveQuarter,
+  parsePeriod,
+  periodAddress,
+  type Period,
+} from "./period";
 
 function period(address: string): Period {
   const [kind = "", text = ""] = address.split("/");
@@ -88,4 +97,43 @@ describe("hasEnded", () => {
     expect(hasEnded(period(address), new Date(nextStart - 1))).toBe(false);
     expect(hasEnded(period(address), new Date(nextStart))).toBe(true);
   });
+});
+
+describe("quarters", () => {
+  it("know their months, also across a new year", () => {
+    expect(monthsOf(period("quarter/FY27Q1")).map(periodAddress)).toEqual([
+      "month/2026-10",
+      "month/2026-11",
+      "month/2026-12",
+    ]);
+  });
+
+  it.each([
+    ["quarter/FY27Q1", 1, "quarter/FY27Q2"],
+    ["quarter/FY27Q1", -1, "quarter/FY26Q4"],
+    ["quarter/FY26Q4", 1, "quarter/FY27Q1"],
+    ["quarter/FY27Q1", -4, "quarter/FY26Q1"],
+  ])("%s moved by %i is %s", (address, quarters, other) => {
+    expect(periodAddress(moveQuarter(period(address), quarters))).toBe(other);
+  });
+
+  it.each([
+    ["2026-12-31T23:59:59Z", "quarter/FY27Q1"],
+    ["2027-01-01T00:00:00Z", "quarter/FY27Q2"],
+  ])("at %s it is %s", (now, address) => {
+    expect(periodAddress(quarterOf(new Date(now)))).toBe(address);
+  });
+});
+
+it.each([
+  ["month/2026-10", 31],
+  ["month/2027-02", 28],
+  ["month/2028-02", 29],
+])("%s has %i days", (address, count) => {
+  const days = daysOf(period(address)).map(periodAddress);
+  const month = address.split("/")[1] ?? "";
+
+  expect(days).toHaveLength(count);
+  expect(days[0]).toBe(`day/${month}-01`);
+  expect(days.at(-1)).toBe(`day/${month}-${String(count)}`);
 });

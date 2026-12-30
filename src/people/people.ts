@@ -29,6 +29,17 @@ export async function listPeople(database: Pool): Promise<Person[]> {
   return rows;
 }
 
+/** The names of the owners of each product, by the id of the product. */
+export async function listOwners(database: Pool): Promise<Map<number, string[]>> {
+  const { rows } = await database.query<{ productId: number; names: string[] }>(
+    `select product_id as "productId", array_agg(name order by name) as names
+    from roles join people on people.id = person_id
+    where role = 'owner'
+    group by product_id`,
+  );
+  return new Map(rows.map(({ productId, names }) => [productId, names]));
+}
+
 /** Someone we know, with the roles they have now. */
 export async function findPerson(
   database: Pool,

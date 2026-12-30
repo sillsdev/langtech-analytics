@@ -24,3 +24,10 @@ The skills `walkaround` and `do-we-need-this` in `.claude/skills/` are adapted f
 > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
+
+The fonts in `src/app/fonts/` are under the SIL Open Font License 1.1, which is next to each of them:
+[Source Sans 3](https://github.com/adobe-fonts/source-sans) by Adobe, and
+[Playfair Display](https://github.com/clauseggers/Playfair-Display) by its project authors.
+
+The logo and the glyph of SIL (`public/sil-logo.svg` and `src/app/icon.svg`) belong to SIL and are not
+under the licence of this repository. Don't change them, and leave them out of a copy for other use.

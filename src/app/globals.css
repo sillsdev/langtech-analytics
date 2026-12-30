@@ -1,0 +1,451 @@
+/*
+ * From the SIL Language Technology design system, for applications: quiet surfaces, SIL Blue for actions
+ * and what is selected, and Playfair Display only for the title of a page. Where a color of the design
+ * system is too light to read as small text, the text is darker here.
+ */
+:root {
+  --page: #f3f5f7;
+  --surface: #fff;
+  --surface-quiet: #f8fafb;
+  --border: #e3e7eb;
+  --border-strong: #cfd6dc;
+  --text: #18242e;
+  --text-quiet: #5b6976;
+  --blue: #005cb9;
+  --blue-dark: #034d8a;
+  --blue-soft: #99bee3;
+  --blue-wash: #e5eef8;
+  --blue-wash-light: #f2f7fb;
+  --light-blue: #00a7e1;
+  --light-blue-dark: #008aaf;
+  --light-blue-wash: #e5f6fc;
+  --orange-dark: #c24f00;
+  --yellow-dark: #d99408;
+  --yellow-wash: #fff1d1;
+  --yellow-wash-light: #fff8e8;
+  --green: #509e2f;
+  --green-wash: #edf5ea;
+  --gray-wash: #efefef;
+  --red-dark: #a6121f;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font-family: var(--text-font), system-ui, sans-serif;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+a {
+  color: var(--blue);
+}
+
+a:hover {
+  color: var(--blue-dark);
+}
+
+:focus-visible {
+  outline: 3px solid var(--light-blue);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.875rem;
+  font-family: var(--title-font), Georgia, serif;
+  font-size: 2.25rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+h2 {
+  color: var(--blue);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+button {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--blue);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--blue);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--blue-wash-light);
+}
+
+/* The icons are from Lucide, as in the design system. */
+.icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.5rem;
+  min-height: 3.75rem;
+  padding: 0 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+/* The image has some of the empty space around the logo in it. SIL asks for a quarter of its height. */
+header img {
+  margin: 0.3125rem 0;
+}
+
+.site-name {
+  padding-left: 1.25rem;
+  border-left: 1px solid var(--border-strong);
+  margin-left: -0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+header nav {
+  flex-grow: 1;
+  align-self: stretch;
+}
+
+header nav a {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  height: 100%;
+  min-height: 3rem;
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid var(--light-blue);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+header form {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  color: var(--text-quiet);
+}
+
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  color: var(--text-quiet);
+}
+
+.breadcrumb > * + *::before {
+  margin: 0 0.5rem;
+  content: "/";
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.eyebrow {
+  color: var(--orange-dark);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.quiet {
+  color: var(--text-quiet);
+}
+
+.menu {
+  position: relative;
+}
+
+.menu summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.125rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 0.875rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+/* The arrow that Safari adds. */
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--text-quiet);
+}
+
+.menu[open] .icon {
+  transform: rotate(180deg);
+}
+
+.menu ul {
+  position: absolute;
+  right: 0;
+  z-index: 1;
+  min-width: 100%;
+  max-height: 24rem;
+  margin: 0.375rem 0 0;
+  padding: 0.375rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow-y: auto;
+  box-shadow:
+    0 6px 24px rgb(24 36 46 / 14%),
+    0 1px 3px rgb(24 36 46 / 10%);
+  list-style: none;
+}
+
+.menu a {
+  display: block;
+  padding: 0.375rem 0.625rem;
+  border-radius: 6px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.menu a:hover,
+.menu a[aria-current] {
+  background: var(--blue-wash);
+}
+
+.badge {
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  background: var(--gray-wash);
+  color: var(--text);
+  font-family: var(--text-font), system-ui, sans-serif;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.badge.draft {
+  background: var(--yellow-wash);
+}
+
+.notice {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-left: 3px solid;
+  border-radius: 8px;
+}
+
+.notice.info {
+  border-color: var(--light-blue);
+  background: var(--light-blue-wash);
+}
+
+.notice.info .icon {
+  color: var(--light-blue-dark);
+}
+
+.notice.good {
+  border-color: var(--green);
+  background: var(--green-wash);
+}
+
+.notice.good .icon {
+  color: var(--green);
+}
+
+.notice.warning {
+  border-color: var(--yellow-dark);
+  background: var(--yellow-wash-light);
+}
+
+.notice.warning .icon {
+  color: var(--yellow-dark);
+}
+
+.notice-title {
+  font-weight: 600;
+}
+
+.panel,
+.table {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.panel {
+  padding: 1.25rem 1.5rem;
+}
+
+/* A wide table or chart scrolls by itself, so that the page doesn't. */
+.table,
+.chart {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.6875rem 1rem;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+thead th {
+  background: var(--surface-quiet);
+  color: var(--text-quiet);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+tbody tr {
+  border-top: 1px solid var(--border);
+}
+
+tbody th {
+  font-weight: 400;
+}
+
+tbody th,
+.number,
+.short {
+  white-space: nowrap;
+}
+
+.explanation {
+  min-width: 18rem;
+}
+
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.chosen {
+  background: var(--blue-wash);
+  color: var(--text);
+}
+
+.missing {
+  color: var(--red-dark);
+  font-weight: 600;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  min-width: 40rem;
+}
+
+.chart line {
+  stroke: var(--border-strong);
+}
+
+.chart rect {
+  fill: var(--blue-soft);
+}
+
+.chart .open rect {
+  fill: var(--blue);
+}
+
+/* Larger than the bar, so that it is easy to point at. */
+.chart rect.target {
+  fill: transparent;
+}
+
+.chart text {
+  fill: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+
+.chart text.axis {
+  fill: var(--text-quiet);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people button {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  text-align: left;
+}
