@@ -1,13 +1,27 @@
 import { database } from "@/database/database";
 import { addPerson, giveRole } from "@/people/people";
 import type { Role } from "@/people/permissions";
-import { addProduct, listProducts } from "@/products/products";
+import type { Figures } from "@/figures/figures";
+import { storeFigures } from "@/figures/storage";
+import {
+  daysOf,
+  hasEnded,
+  lastEndedQuarter,
+  monthsOf,
+  moveQuarter,
+  quarterOf,
+  type Period,
+} from "@/periods/period";
+import { addProduct, checkToken, createToken, listProducts } from "@/products/products";
 
 // Made-up people must never end up between real ones.
 const { hostname, searchParams } = new URL(process.env.DATABASE_URL ?? "");
 // A "host" after the question mark would replace the one before it.
 if ((hostname !== "127.0.0.1" && hostname !== "localhost") || searchParams.has("host")) {
   throw new Error("Example data is only for a database on your own computer.");
+}
+if ((await listProducts(database())).length > 0) {
+  throw new Error("Example data is only for a database without products.");
 }
 
 await addProduct(database(), { slug: "maple", name: "Maple" });
@@ -28,4 +42,78 @@ for (const { name, role } of people) {
   await addPerson(database(), { by, email, name: `${name}, ${role?.role ?? "no role"}` });
   if (role) await giveRole(database(), { by, email, role });
 }
-console.log("Added two products, one person for each role, and one without a role.");
+
+async function senderFor(slug: string) {
+  const token = await checkToken(database(), await createToken(database(), slug));
+  if (!token) throw new Error(`There is no token for ${slug}.`);
+  const sender = { productId: token.productId, tokenId: token.id };
+  return (period: Period, figures: Figures) => storeFigures(database(), sender, period, figures);
+}
+
+const sendMaple = await senderFor("maple");
+const sendBirch = await senderFor("birch");
+const thisQuarter = quarterOf(new Date());
+const lastQuarter = lastEndedQuarter(new Date());
+
+for (const [index, quarters] of [-5, -4, -3, -2].entries()) {
+  const quarter = moveQuarter(thisQuarter, quarters);
+  await sendMaple(quarter, {
+    active_users: 410 + 17 * index,
+    active_projects: 150 + 5 * index,
+    new_projects: 9 + index,
+    languages: 88 + 3 * index,
+    releases: 4,
+    support_tickets: 21 - index,
+    community_topics: 1200 + 40 * index,
+  });
+  for (const [number, month] of monthsOf(quarter).entries()) {
+    await sendMaple(month, { active_users: 190 + 8 * index + 5 * number });
+  }
+  await sendBirch(quarter, { active_users: 60 + index, languages: 12, downloads: 340 });
+}
+
+// The last quarter of Maple shows every way in which we get a figure, or miss one.
+await sendMaple(lastQuarter, { active_users: 480, languages: 102 });
+const [first, second, third] = monthsOf(lastQuarter) as [Period, Period, Period];
+await sendMaple(first, {
+  active_users: 231,
+  active_projects: 98,
+  new_projects: 3,
+  releases: 0,
+  support_tickets: 6,
+});
+await sendMaple(second, {
+  active_users: 224,
+  active_projects: 104,
+  new_projects: 5,
+  releases: 0,
+  community_topics: 410,
+});
+await sendMaple(third, {
+  active_users: 240,
+  active_projects: 101,
+  new_projects: 4,
+  releases: 0,
+  support_tickets: 8,
+  community_topics: 395,
+});
+for (const day of daysOf(first)) await sendMaple(day, { community_topics: 14 });
+
+for (const month of monthsOf(thisQuarter).filter((month) => hasEnded(month, new Date()))) {
+  await sendMaple(month, {
+    active_users: 236,
+    active_projects: 99,
+    new_projects: 2,
+    releases: 1,
+    support_tickets: 5,
+  });
+}
+
+await database().query(
+  `insert into metric_settings (product_id, metric, setting) values
+    ($1, 'downloads', 'not applicable'),
+    ($1, 'installs', 'not applicable'),
+    ($1, 'user_countries', 'desired')`,
+  [maple.id],
+);
+console.log("Added two products with figures, one person for each role, and one without a role.");

@@ -32,7 +32,8 @@ export function parsePeriod(kind: string, text: string): Result {
 }
 
 /** Writes a period as an address does, such as `month/2026-10`. */
-export function periodAddress({ kind, firstDay }: Period): string {
+export function periodAddress(period: Period): string {
+  const { kind, firstDay } = period;
   switch (kind) {
     case "day":
     case "week":
@@ -40,13 +41,43 @@ export function periodAddress({ kind, firstDay }: Period): string {
     case "month":
       return `month/${firstDay.slice(0, 7)}`;
     case "quarter":
-      return `quarter/${quarterName(firstDay)}`;
+      return `quarter/${quarterName(period)}`;
   }
 }
 
 /** Whether the last day of the period is over. */
 export function hasEnded(period: Period, now: Date): boolean {
   return now >= startOfNext(period);
+}
+
+/** The quarter that this moment falls in. */
+export function quarterOf(date: Date): Period {
+  const firstMonth = Math.floor(date.getUTCMonth() / 3) * 3;
+  return {
+    kind: "quarter",
+    firstDay: dayOf(new Date(Date.UTC(date.getUTCFullYear(), firstMonth))),
+  };
+}
+
+/** The quarter that many quarters later, or earlier when the number is negative. */
+export const moveQuarter = (quarter: Period, quarters: number): Period => ({
+  kind: "quarter",
+  firstDay: monthsLater(quarter.firstDay, quarters * 3),
+});
+
+/** The last quarter that ended, which is the one to review. */
+export const lastEndedQuarter = (now: Date) => moveQuarter(quarterOf(now), -1);
+
+export const monthsOf = (quarter: Period): Period[] =>
+  [0, 1, 2].map((months) => ({ kind: "month", firstDay: monthsLater(quarter.firstDay, months) }));
+
+export function daysOf(month: Period): Period[] {
+  const end = startOfNext(month);
+  const days: Period[] = [];
+  for (const day = startOf(month.firstDay); day < end; day.setUTCDate(day.getUTCDate() + 1)) {
+    days.push({ kind: "day", firstDay: dayOf(day) });
+  }
+  return days;
 }
 
 const found = (kind: PeriodKind, firstDay: string): Result => ({ period: { kind, firstDay } });
@@ -70,12 +101,17 @@ function parseQuarter(text: string): Result {
   return found("quarter", dayOf(new Date(Date.UTC(2000 + year, firstMonth))));
 }
 
-function quarterName(firstDay: string): string {
-  const date = startOf(firstDay);
+/** The name of a quarter, such as FY27Q1. */
+export function quarterName(quarter: Period): string {
+  const date = startOf(quarter.firstDay);
   date.setUTCMonth(date.getUTCMonth() + monthsFromOctoberToJanuary);
   const year = String(date.getUTCFullYear()).slice(2);
   return `FY${year}Q${String(date.getUTCMonth() / 3 + 1)}`;
 }
+
+/** The name of a month, such as October or Oct. */
+export const monthName = ({ firstDay }: Period, length: "long" | "short") =>
+  startOf(firstDay).toLocaleString("en", { month: length, timeZone: "UTC" });
 
 function startOfNext({ kind, firstDay }: Period): Date {
   const date = startOf(firstDay);
@@ -100,6 +136,12 @@ function mondayOf(day: string): string {
   const date = startOf(day);
   const daysSinceMonday = (date.getUTCDay() + 6) % 7;
   date.setUTCDate(date.getUTCDate() - daysSinceMonday);
+  return dayOf(date);
+}
+
+function monthsLater(firstDay: string, months: number): string {
+  const date = startOf(firstDay);
+  date.setUTCMonth(date.getUTCMonth() + months);
   return dayOf(date);
 }
 

@@ -3,6 +3,7 @@ import { transaction } from "@/database/database";
 import type { Period } from "@/periods/period";
 import type { Sender } from "@/products/access";
 import { sameFigures, type Figures } from "./figures";
+import type { Sent } from "./quarter";
 
 /**
  * Stores what a product sent for a period. Earlier figures are kept, but no longer count. Stores
@@ -62,4 +63,65 @@ export async function currentFigures(
     [productId, period.kind, period.firstDay],
   );
   return rows[0]?.figures;
+}
+
+/**
+ * What counts now for each day, month and quarter that starts from the first period up to the second,
+ * for each of these products. Without weeks, because those are never added up.
+ */
+export async function figuresBetween(
+  database: Pool,
+  productIds: number[],
+  from: Period,
+  until: Period,
+): Promise<Map<number, Sent[]>> {
+  const { rows } = await database.query<{ productId: number; sent: Sent[] }>(
+    `with current as (
+      select distinct on (product_id, period_kind, period_first_day)
+        id, product_id, period_kind, period_first_day, token_id, received_at
+      from submissions
+      where product_id = any($1)
+        and period_kind in ('day', 'month', 'quarter')
+        and period_first_day >= $2 and period_first_day < $3
+      order by product_id, period_kind, period_first_day, id desc
+    )
+    select product_id as "productId", json_agg(json_build_object(
+      'period', json_build_object('kind', period_kind, 'firstDay', period_first_day),
+      'source', case when token_id is null then 'Other source' else 'API' end,
+      'receivedOn', (received_at at time zone 'UTC')::date,
+      'figures', (
+        select json_object_agg(metric, value) from figures where submission_id = current.id
+      )
+    )) as sent
+    from current
+    group by product_id`,
+    [productIds, from.firstDay, until.firstDay],
+  );
+  return new Map(rows.map(({ productId, sent }) => [productId, sent]));
+}
+
+/** The first day for which we have figures of each of these products, apart from weeks. */
+export async function firstDays(database: Pool, productIds: number[]) {
+  const { rows } = await database.query<{ productId: number; day: string }>(
+    `select product_id as "productId", min(period_first_day)::text as day
+    from submissions
+    where product_id = any($1) and period_kind <> 'week'
+    group by product_id`,
+    [productIds],
+  );
+  return new Map(rows.map(({ productId, day }) => [productId, day]));
+}
+
+type Setting = "desired" | "not applicable";
+
+/** For each of these products, the metrics that it doesn't have to send, and why. */
+export async function metricSettings(database: Pool, productIds: number[]) {
+  const { rows } = await database.query<{ productId: number; settings: Record<string, Setting> }>(
+    `select product_id as "productId", json_object_agg(metric, setting) as settings
+    from metric_settings
+    where product_id = any($1)
+    group by product_id`,
+    [productIds],
+  );
+  return new Map(rows.map(({ productId, settings }) => [productId, settings]));
 }
