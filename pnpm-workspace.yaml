@@ -1,2 +1,6 @@
 # Wait a week before using a new release, so a hijacked package is likely to be found first.
 minimumReleaseAge: 10080
+
+# An install script can run any code. esbuild works without its own.
+allowBuilds:
+  esbuild: false

@@ -1,0 +1,19 @@
+# A database for development and tests only.
+services:
+  database:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: analytics
+      POSTGRES_PASSWORD: local
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      # Over the network, because Postgres already answers locally while it is still being set up.
+      test: pg_isready --username postgres --host 127.0.0.1
+      interval: 2s
+      retries: 15
+    volumes:
+      - data:/var/lib/postgresql
+
+volumes:
+  data:
