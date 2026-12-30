@@ -3,7 +3,8 @@
 Collects usage totals from SIL Language Technology products, lets product owners review and approve
 them, and shows them in dashboards. It replaces a spreadsheet that teams fill in by hand.
 
-The project is at the start: the setup is here, and the API comes next.
+The project is at the start: products can send their figures. Reviewing them and the dashboards come
+next.
 
 ## Run it
 
@@ -30,10 +31,12 @@ the Postgres from Docker, and remove them again.
 | Where                                | What                                                   |
 | ------------------------------------ | ------------------------------------------------------ |
 | `src/app/`                           | Pages and endpoints                                    |
+| `src/figures/`                       | Sending, storing and reading figures                   |
 | `src/periods/`                       | The rules for days, weeks, months and quarters         |
 | `src/products/`                      | Products and their tokens                              |
-| `src/database/`                      | The tables, and the connection to them                 |
+| `src/database/`                      | The connection to the database, and running migrations |
 | `migrations/`                        | The SQL that makes the tables                          |
+| `src/api/`                           | What all endpoints share                               |
 | `src/security/`                      | Security headers                                       |
 | `tests/`                             | Tests that run against the built site                  |
 | [`SECURITY.md`](SECURITY.md)         | How we protect the system, and how to report a problem |

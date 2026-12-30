@@ -14,7 +14,10 @@ export async function addProduct(database: Pool, product: { slug: string; name: 
   ]);
 }
 
-/** Makes a token that lets its holder send figures for one product. It can't be shown again. */
+/**
+ * Makes a token that lets its holder send and read the figures of one product. It can't be shown
+ * again.
+ */
 export async function createToken(database: Pool, slug: string): Promise<string> {
   const token = `lta_${randomBytes(32).toString("base64url")}`;
   const { rowCount } = await database.query(

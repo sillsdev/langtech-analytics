@@ -1,0 +1,72 @@
+import type { Pool } from "pg";
+import { readText } from "@/api/body";
+import { json, problem } from "@/api/responses";
+import { hasEnded, parsePeriod, periodAddress, type Period } from "@/periods/period";
+import { checkAccess } from "@/products/access";
+import { parseFigures, type Figures } from "./figures";
+import { currentFigures, storeFigures } from "./storage";
+
+/** The parts of `/v1/products/{product}/figures/{kind}/{period}`. */
+interface Address {
+  product: string;
+  kind: string;
+  period: string;
+}
+
+const maxBytes = 16 * 1024;
+
+/** A product sends its figures for a period. They replace the ones it sent before. */
+export async function putFigures(
+  request: Request,
+  address: Address,
+  database: Pool,
+  now: Date,
+): Promise<Response> {
+  const access = await checkAccess(request, address.product, database);
+  if ("refusal" in access) return access.refusal;
+
+  const read = parsePeriod(address.kind, address.period);
+  if ("problem" in read) return problem(400, read.problem);
+  if (!hasEnded(read.period, now)) {
+    return problem(400, "This period has not ended yet. Periods run in UTC.");
+  }
+
+  const text = await readText(request, maxBytes);
+  if (text === undefined) return problem(413, "The request is too large.");
+  const body = parseJson(text);
+  if (body === undefined) return problem(400, "The request is not valid JSON.");
+  const sent = parseFigures(body);
+  if ("problem" in sent) return problem(422, sent.problem);
+
+  await storeFigures(database, access.productId, read.period, sent.figures);
+  return stored(address.product, read.period, sent.figures);
+}
+
+/** A product reads back the figures that count now for a period. */
+export async function getFigures(
+  request: Request,
+  address: Address,
+  database: Pool,
+): Promise<Response> {
+  const access = await checkAccess(request, address.product, database);
+  if ("refusal" in access) return access.refusal;
+
+  const read = parsePeriod(address.kind, address.period);
+  if ("problem" in read) return problem(400, read.problem);
+
+  const figures = await currentFigures(database, access.productId, read.period);
+  return figures
+    ? stored(address.product, read.period, figures)
+    : problem(404, "There are no figures for this period.");
+}
+
+const stored = (product: string, period: Period, metrics: Figures) =>
+  json(200, { product, period: periodAddress(period), status: "draft", metrics });
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
