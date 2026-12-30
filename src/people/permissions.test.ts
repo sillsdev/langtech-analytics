@@ -3,7 +3,7 @@ import {
   mayApproveInside,
   mayApproveOutside,
   mayManage,
-  maySeeDrafts,
+  maySeeFigures,
   type Role,
 } from "./permissions";
 
@@ -18,14 +18,14 @@ const administrator: Role[] = [{ role: "administrator" }];
 
 describe("what each role may do", () => {
   it.each([
-    // roles, sees drafts, approves inside, approves outside, manages
+    // roles, sees figures, approves inside, approves outside, manages
     ["staff without a role", staff, false, false, false, false],
     ["a team member", member, true, false, false, false],
     ["an owner", owner, true, true, false, false],
     ["an approver", approver, true, true, true, false],
     ["an administrator", administrator, true, false, false, true],
-  ])("%s", (_, roles, drafts, inside, outside, manage) => {
-    expect(maySeeDrafts(roles, maple)).toBe(drafts);
+  ])("%s", (_, roles, figures, inside, outside, manage) => {
+    expect(maySeeFigures(roles, maple)).toBe(figures);
     expect(mayApproveInside(roles, maple)).toBe(inside);
     expect(mayApproveOutside(roles)).toBe(outside);
     expect(mayManage(roles)).toBe(manage);
@@ -36,8 +36,8 @@ describe("what each role may do", () => {
     ["an owner", owner, false, false],
     ["an approver", approver, true, true],
     ["an administrator", administrator, true, false],
-  ])("%s, with another product", (_, roles, drafts, inside) => {
-    expect(maySeeDrafts(roles, birch)).toBe(drafts);
+  ])("%s, with another product", (_, roles, figures, inside) => {
+    expect(maySeeFigures(roles, birch)).toBe(figures);
     expect(mayApproveInside(roles, birch)).toBe(inside);
   });
 });

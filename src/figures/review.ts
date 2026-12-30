@@ -1,6 +1,6 @@
 import type { Pool } from "pg";
 import { listOwners } from "@/people/people";
-import { maySeeDrafts, type Role } from "@/people/permissions";
+import { maySeeFigures, type Role } from "@/people/permissions";
 import {
   hasEnded,
   lastEndedQuarter,
@@ -119,9 +119,9 @@ const perMonth = (months: Period[], sent: Sent[]) =>
     }))
     .filter(({ months }) => months.some(({ value }) => value !== undefined));
 
-/** The products whose figures someone may see before anyone approved them, and since which quarter. */
+/** The products whose figures someone may see, and since which quarter. */
 async function visibleProducts(database: Pool, roles: Role[], now: Date) {
-  const products = (await listProducts(database)).filter(({ id }) => maySeeDrafts(roles, id));
+  const products = (await listProducts(database)).filter(({ id }) => maySeeFigures(roles, id));
   const days = await firstDays(
     database,
     products.map(({ id }) => id),

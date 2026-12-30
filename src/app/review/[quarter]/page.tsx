@@ -44,7 +44,7 @@ export default async function OverviewPage({ params }: PageProps<"/review/[quart
           </Notice>
         )}
         {products.length === 0 ? (
-          <p>You don’t have a role for a product yet. Ask an administrator for one.</p>
+          <p>There are no products yet.</p>
         ) : (
           <Products quarter={quarter} products={products} />
         )}

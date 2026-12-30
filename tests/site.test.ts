@@ -24,7 +24,7 @@ afterAll(() => {
 });
 
 describe("the built site", () => {
-  it.each(["/", "/sign-in", "/no-such-page"])(
+  it.each(["/", "/sign-in", "/no-access", "/no-such-page"])(
     "sends every security header for %s",
     async (path) => {
       const response = await fetch(address + path, { redirect: "manual" });

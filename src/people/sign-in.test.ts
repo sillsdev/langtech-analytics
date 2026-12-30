@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants";
 import { testDatabase } from "@/database/testing";
 import nextConfig from "../../next.config";
-import { addPerson, giveRole } from "./people";
+import { addPerson, giveRole, takeRole } from "./people";
 import { requirePerson, signInAs, signOut } from "./sign-in";
 
 const database = await testDatabase();
@@ -12,6 +12,8 @@ await giveRole(database, {
   email: "ann@example.org",
   role: { role: "approver" },
 });
+
+await addPerson(database, { by: "test", email: "sam@example.org", name: "Sam" });
 
 const browser = vi.hoisted(() => new Map<string, string>());
 
@@ -25,6 +27,7 @@ vi.mock("next/headers", () => ({
 }));
 
 const toSignIn = "NEXT_REDIRECT;replace;/sign-in";
+const toNoAccess = "NEXT_REDIRECT;replace;/no-access";
 const notFound = "NEXT_HTTP_ERROR_FALLBACK;404";
 
 beforeEach(() => {
@@ -47,10 +50,23 @@ describe("while developing", () => {
     });
   });
 
-  it("sends everyone else to the sign-in page", async () => {
+  it("sends someone who isn't signed in to the sign-in page", async () => {
     await expect(requirePerson(database)).rejects.toMatchObject({
       digest: expect.stringContaining(toSignIn) as string,
     });
+  });
+
+  it("lets nobody in without a role, also when they just lost it", async () => {
+    await signInAs(database, "sam@example.org");
+    const refused = { digest: expect.stringContaining(toNoAccess) as string };
+    await expect(requirePerson(database)).rejects.toMatchObject(refused);
+
+    const change = { by: "test", email: "sam@example.org", role: { role: "approver" } } as const;
+    await giveRole(database, change);
+    expect(await requirePerson(database)).toMatchObject({ name: "Sam" });
+
+    await takeRole(database, change);
+    await expect(requirePerson(database)).rejects.toMatchObject(refused);
   });
 
   it("refuses someone who isn't in the database", async () => {

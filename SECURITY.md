@@ -10,7 +10,8 @@ Please don't open a public issue. Report it privately through
 This is the design. Sign-in, roles and approval are still being built.
 
 - Every page and endpoint is closed, unless its code says who may use it.
-- Staff sign in with their organization's account. The server checks their role on every request.
+- Staff sign in with their organization's account. The server checks their role on every request,
+  and someone without a role gets no further than a page that says so.
 - Each product has its own token, and can only send and read its own figures. We store no token, only
   a hash of it.
 - The system holds totals, never data about a person who uses a product.

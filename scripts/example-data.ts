@@ -116,4 +116,6 @@ await database().query(
     ($1, 'user_countries', 'desired')`,
   [maple.id],
 );
-console.log("Added two products with figures, one person for each role, and one without a role.");
+console.log(
+  "Added two products with figures, one person for each role, and one who has no access.",
+);
