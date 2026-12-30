@@ -1,12 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Pool } from "pg";
 
-interface Product {
-  id: number;
-  /** The name in web addresses, such as `scriptureforge`. */
-  slug: string;
-}
-
 export async function addProduct(database: Pool, product: { slug: string; name: string }) {
   await database.query("insert into products (slug, name) values ($1, $2)", [
     product.slug,
@@ -28,12 +22,21 @@ export async function createToken(database: Pool, slug: string): Promise<string>
   return token;
 }
 
-/** The product that a token belongs to, unless the token is withdrawn or was never made. */
-export async function productOfToken(database: Pool, token: string): Promise<Product | undefined> {
-  const { rows } = await database.query<Product>(
-    `select products.id, products.slug
-    from product_tokens join products on products.id = product_tokens.product_id
-    where hash = $1 and withdrawn_at is null`,
+interface Token {
+  id: number;
+  productId: number;
+  /** The product's name in web addresses. */
+  slug: string;
+}
+
+/** Finds a token and notes that it is used now, unless it is withdrawn or was never made. */
+export async function checkToken(database: Pool, token: string): Promise<Token | undefined> {
+  const { rows } = await database.query<Token>(
+    `update product_tokens as token
+    set last_used_at = now()
+    from products as product
+    where product.id = token.product_id and token.hash = $1 and token.withdrawn_at is null
+    returning token.id, product.id as "productId", product.slug`,
     [hashOf(token)],
   );
   return rows[0];
@@ -42,6 +45,7 @@ export async function productOfToken(database: Pool, token: string): Promise<Pro
 interface ListedToken {
   id: number;
   created_at: Date;
+  last_used_at: Date | null;
   withdrawn_at: Date | null;
 }
 
@@ -52,7 +56,10 @@ export async function listTokens(database: Pool, slug: string): Promise<ListedTo
   );
   if (!products[0]) throw noProduct(slug);
   const { rows } = await database.query<ListedToken>(
-    "select id, created_at, withdrawn_at from product_tokens where product_id = $1 order by id",
+    `select id, created_at, last_used_at, withdrawn_at
+    from product_tokens
+    where product_id = $1
+    order by id`,
     [products[0].id],
   );
   return rows;

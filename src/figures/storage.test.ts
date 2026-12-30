@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { testDatabase } from "@/database/testing";
-import { addProduct } from "@/products/products";
+import { addProduct, createToken } from "@/products/products";
 
 // The API refuses all of this too. The database is the second lock, also for figures that will come in
 // another way, such as an import.
@@ -9,12 +9,14 @@ const database = await testDatabase();
 
 beforeAll(async () => {
   await addProduct(database, { slug: "maple", name: "Maple" });
+  await addProduct(database, { slug: "birch", name: "Birch" });
+  await createToken(database, "maple");
 });
 
 const submit = (kind: string, firstDay: string) =>
   database.query(
     `insert into submissions (product_id, period_kind, period_first_day)
-    select id, $1, $2 from products
+    select id, $1, $2 from products where slug = 'maple'
     returning id`,
     [kind, firstDay],
   );
@@ -38,6 +40,20 @@ describe("the database", () => {
     ["year", "2026-01-01"],
   ])("refuses a %s that starts on %s", async (kind, firstDay) => {
     await expect(submit(kind, firstDay)).rejects.toThrow("check constraint");
+  });
+
+  it("accepts figures with a token of the same product, and refuses another one's", async () => {
+    const submitFor = (slug: string) =>
+      database.query(
+        `insert into submissions (product_id, period_kind, period_first_day, token_id)
+        select products.id, 'day', '2026-10-16', product_tokens.id
+        from products, product_tokens
+        where slug = $1`,
+        [slug],
+      );
+
+    expect((await submitFor("maple")).rowCount).toBe(1);
+    await expect(submitFor("birch")).rejects.toThrow("foreign key");
   });
 
   it.each(["-1", "9007199254740992"])("refuses the value %s", async (value) => {

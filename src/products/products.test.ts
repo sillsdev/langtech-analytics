@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { testDatabase } from "@/database/testing";
-import { addProduct, createToken, listTokens, productOfToken, withdrawToken } from "./products";
+import { addProduct, checkToken, createToken, listTokens, withdrawToken } from "./products";
 
 const database = await testDatabase();
 
@@ -25,20 +25,20 @@ describe("a product", () => {
 it("a product keeps its tokens when its name and address change", async () => {
   await addProduct(database, { slug: "old-name", name: "Old name" });
   const token = await createToken(database, "old-name");
-  const before = await productOfToken(database, token);
+  const before = await checkToken(database, token);
 
   await database.query(
     "update products set slug = 'new-name', name = 'New name' where slug = 'old-name'",
   );
 
-  expect(await productOfToken(database, token)).toEqual({ id: before?.id, slug: "new-name" });
+  expect(await checkToken(database, token)).toEqual({ ...before, slug: "new-name" });
 });
 
 describe("a token", () => {
   it("belongs to the product it was made for", async () => {
     const token = await createToken(database, "maple");
 
-    expect(await productOfToken(database, token)).toMatchObject({ slug: "maple" });
+    expect(await checkToken(database, token)).toMatchObject({ slug: "maple" });
   });
 
   it("is long, random and easy to recognize for scanners", async () => {
@@ -66,14 +66,37 @@ describe("a token", () => {
 
     await withdrawToken(database, listed.id);
 
-    expect(await productOfToken(database, old)).toBeUndefined();
-    expect(await productOfToken(database, next)).toMatchObject({ slug: "birch" });
+    expect(await checkToken(database, old)).toBeUndefined();
+    expect(await checkToken(database, next)).toMatchObject({ slug: "birch" });
+  });
+
+  it("shows when it was last used, and no longer changes once it is withdrawn", async () => {
+    await addProduct(database, { slug: "willow", name: "Willow" });
+    const token = await createToken(database, "willow");
+    const lastUsed = async () => (await listTokens(database, "willow"))[0]?.last_used_at;
+    // Two uses can fall in the same millisecond, so each new time is compared with this old one.
+    const longAgo = new Date("2026-01-01T00:00:00Z");
+    const setLongAgo = () =>
+      database.query("update product_tokens set last_used_at = $1", [longAgo]);
+    expect(await lastUsed()).toBeNull();
+
+    const used = await checkToken(database, token);
+    expect(await lastUsed()).toBeInstanceOf(Date);
+
+    await setLongAgo();
+    await checkToken(database, token);
+    expect(Number(await lastUsed())).toBeGreaterThan(Number(longAgo));
+
+    await setLongAgo();
+    await withdrawToken(database, used?.id ?? 0);
+    await checkToken(database, token);
+    expect(await lastUsed()).toEqual(longAgo);
   });
 
   it.each(["", "lta_", "lta_" + "a".repeat(43), "' or 1=1 --"])(
     "that nobody made is refused: '%s'",
     async (token) => {
-      expect(await productOfToken(database, token)).toBeUndefined();
+      expect(await checkToken(database, token)).toBeUndefined();
     },
   );
 

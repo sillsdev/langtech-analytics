@@ -2,7 +2,7 @@ import type { Pool } from "pg";
 import { readText } from "@/api/body";
 import { json, problem } from "@/api/responses";
 import { hasEnded, parsePeriod, periodAddress, type Period } from "@/periods/period";
-import { checkAccess } from "@/products/access";
+import { checkAccess, refuseToken } from "@/products/access";
 import { parseFigures, type Figures } from "./figures";
 import { currentFigures, storeFigures } from "./storage";
 
@@ -38,7 +38,8 @@ export async function putFigures(
   const sent = parseFigures(body);
   if ("problem" in sent) return problem(422, sent.problem);
 
-  await storeFigures(database, access.productId, read.period, sent.figures);
+  const done = await storeFigures(database, access.sender, read.period, sent.figures);
+  if (!done) return refuseToken();
   return stored(address.product, read.period, sent.figures);
 }
 
@@ -54,7 +55,7 @@ export async function getFigures(
   const read = parsePeriod(address.kind, address.period);
   if ("problem" in read) return problem(400, read.problem);
 
-  const figures = await currentFigures(database, access.productId, read.period);
+  const figures = await currentFigures(database, access.sender.productId, read.period);
   return figures
     ? stored(address.product, read.period, figures)
     : problem(404, "There are no figures for this period.");
