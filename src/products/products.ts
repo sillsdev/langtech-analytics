@@ -1,30 +1,39 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Pool } from "pg";
 
-export async function addProduct(database: Pool, product: { id: string; name: string }) {
-  await database.query("insert into products (id, name) values ($1, $2)", [
-    product.id,
+interface Product {
+  id: number;
+  /** The name in web addresses, such as `scriptureforge`. */
+  slug: string;
+}
+
+export async function addProduct(database: Pool, product: { slug: string; name: string }) {
+  await database.query("insert into products (slug, name) values ($1, $2)", [
+    product.slug,
     product.name,
   ]);
 }
 
 /** Makes a token that lets its holder send figures for one product. It can't be shown again. */
-export async function createToken(database: Pool, productId: string): Promise<string> {
+export async function createToken(database: Pool, slug: string): Promise<string> {
   const token = `lta_${randomBytes(32).toString("base64url")}`;
-  await database.query("insert into product_tokens (product_id, hash) values ($1, $2)", [
-    productId,
-    hashOf(token),
-  ]);
+  const { rowCount } = await database.query(
+    "insert into product_tokens (product_id, hash) select id, $2 from products where slug = $1",
+    [slug, hashOf(token)],
+  );
+  if (rowCount === 0) throw new Error(`There is no product ${slug}.`);
   return token;
 }
 
-/** The id of the product that a token belongs to, unless it is withdrawn or was never made. */
-export async function productOfToken(database: Pool, token: string): Promise<string | undefined> {
-  const { rows } = await database.query<{ product_id: string }>(
-    "select product_id from product_tokens where hash = $1 and withdrawn_at is null",
+/** The product that a token belongs to, unless the token is withdrawn or was never made. */
+export async function productOfToken(database: Pool, token: string): Promise<Product | undefined> {
+  const { rows } = await database.query<Product>(
+    `select products.id, products.slug
+    from product_tokens join products on products.id = product_tokens.product_id
+    where hash = $1 and withdrawn_at is null`,
     [hashOf(token)],
   );
-  return rows[0]?.product_id;
+  return rows[0];
 }
 
 interface ListedToken {
@@ -33,10 +42,13 @@ interface ListedToken {
   withdrawn_at: Date | null;
 }
 
-export async function listTokens(database: Pool, productId: string): Promise<ListedToken[]> {
+export async function listTokens(database: Pool, slug: string): Promise<ListedToken[]> {
   const { rows } = await database.query<ListedToken>(
-    "select id, created_at, withdrawn_at from product_tokens where product_id = $1 order by id",
-    [productId],
+    `select id, created_at, withdrawn_at
+    from product_tokens
+    where product_id = (select id from products where slug = $1)
+    order by id`,
+    [slug],
   );
   return rows;
 }

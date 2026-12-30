@@ -11,7 +11,7 @@ const help = `Manage the products that send figures. Set DATABASE_URL first.
 const [command, first, second] = process.argv.slice(2);
 
 if (command === "add" && first && second) {
-  await addProduct(database(), { id: first, name: second });
+  await addProduct(database(), { slug: first, name: second });
   console.log(`Added ${second} as ${first}.`);
 } else if (command === "new-token" && first) {
   console.log(await createToken(database(), first));

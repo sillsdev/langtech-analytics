@@ -5,25 +5,40 @@ import { addProduct, createToken, listTokens, productOfToken, withdrawToken } fr
 const database = await testDatabase();
 
 beforeAll(async () => {
-  await addProduct(database, { id: "maple", name: "Maple" });
-  await addProduct(database, { id: "birch", name: "Birch" });
+  await addProduct(database, { slug: "maple", name: "Maple" });
+  await addProduct(database, { slug: "birch", name: "Birch" });
 });
 
 describe("a product", () => {
   it("can't be added twice", async () => {
-    await expect(addProduct(database, { id: "maple", name: "Other" })).rejects.toThrow();
+    await expect(addProduct(database, { slug: "maple", name: "Other" })).rejects.toThrow();
   });
 
-  it.each(["Maple", "ma ple", "maple/x", "-maple", ""])("can't have the id '%s'", async (id) => {
-    await expect(addProduct(database, { id, name: "Maple" })).rejects.toThrow();
-  });
+  it.each(["Maple", "ma ple", "maple/x", "-maple", ""])(
+    "can't have '%s' in its address",
+    async (slug) => {
+      await expect(addProduct(database, { slug, name: "Maple" })).rejects.toThrow();
+    },
+  );
+});
+
+it("a product keeps its tokens when its name and address change", async () => {
+  await addProduct(database, { slug: "old-name", name: "Old name" });
+  const token = await createToken(database, "old-name");
+  const before = await productOfToken(database, token);
+
+  await database.query(
+    "update products set slug = 'new-name', name = 'New name' where slug = 'old-name'",
+  );
+
+  expect(await productOfToken(database, token)).toEqual({ id: before?.id, slug: "new-name" });
 });
 
 describe("a token", () => {
   it("belongs to the product it was made for", async () => {
     const token = await createToken(database, "maple");
 
-    expect(await productOfToken(database, token)).toBe("maple");
+    expect(await productOfToken(database, token)).toMatchObject({ slug: "maple" });
   });
 
   it("is long, random and easy to recognize for scanners", async () => {
@@ -52,7 +67,7 @@ describe("a token", () => {
     await withdrawToken(database, listed.id);
 
     expect(await productOfToken(database, old)).toBeUndefined();
-    expect(await productOfToken(database, next)).toBe("birch");
+    expect(await productOfToken(database, next)).toMatchObject({ slug: "birch" });
   });
 
   it.each(["", "lta_", "lta_" + "a".repeat(43), "' or 1=1 --"])(
@@ -63,7 +78,7 @@ describe("a token", () => {
   );
 
   it("can't be made for a product that doesn't exist", async () => {
-    await expect(createToken(database, "oak")).rejects.toThrow();
+    await expect(createToken(database, "oak")).rejects.toThrow("no product oak");
   });
 
   it("can't be withdrawn when it doesn't exist", async () => {
