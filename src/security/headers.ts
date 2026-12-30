@@ -11,7 +11,7 @@ export const fixedSecurityHeaders = [
 
 /**
  * Allows only scripts that carry this request's nonce, so an injected script does not run.
- * The development server needs `eval` to show errors; a production build never gets it.
+ * The development server also needs `eval` and inline styles; a production build never gets them.
  */
 export function contentSecurityPolicy(nonce: string, isDevelopment: boolean): string {
   const scripts = ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'"];

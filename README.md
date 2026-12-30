@@ -15,8 +15,8 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm check` runs everything that a pull request must pass: formatting, linting, types, tests and
-the build.
+`pnpm check` runs formatting, linting, types, tests and the build. A pull request must pass it, and
+is also scanned for secrets, weak packages and unsafe code.
 
 ## Find your way
 

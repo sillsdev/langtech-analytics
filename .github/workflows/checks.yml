@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # A weakness in a package can become known when nobody is changing the code.
+  schedule:
+    - cron: "41 4 * * 1"
 
 # The checks only need to read the code.
 permissions:
