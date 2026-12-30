@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "langtech-analytics-product-token"
+description = "A product token for this system"
+regex = '''\blta_[A-Za-z0-9_-]{43}'''
+keywords = ["lta_"]
