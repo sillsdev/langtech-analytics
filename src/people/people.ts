@@ -3,15 +3,22 @@ import { transaction } from "@/database/database";
 import { writeLog } from "./log";
 import type { Role } from "./permissions";
 
+interface NewPerson {
+  /** Who does this, for the log. */
+  by: string;
+  email: string;
+  name: string;
+}
+
 /**
  * Adds a person. Refuses an address that is in use, or a new colleague could get the roles of someone
  * who had it before.
  */
-export async function addPerson(database: Pool, person: { email: string; name: string }) {
-  await database.query("insert into people (email, name) values ($1, $2)", [
-    person.email,
-    person.name,
-  ]);
+export async function addPerson(database: Pool, { by, email, name }: NewPerson) {
+  await transaction(database, async (client) => {
+    await client.query("insert into people (email, name) values ($1, $2)", [email, name]);
+    await writeLog(client, by, `added ${email}`);
+  });
 }
 
 /** The roles that someone has now. Someone we don't know has none. */

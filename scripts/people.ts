@@ -9,7 +9,7 @@ const help = `Make the first administrator, who gives everyone else a role. Set 
 const [command, email, name] = process.argv.slice(2);
 
 if (command === "add" && email && name) {
-  await addPerson(database(), { email, name });
+  await addPerson(database(), { by: "command line", email, name });
   console.log(`Added ${name}.`);
 } else if (command === "make-administrator" && email) {
   await giveRole(database(), { by: "command line", email, role: { role: "administrator" } });

@@ -14,7 +14,7 @@ let owner: Role;
 beforeEach(async () => {
   await database.query("truncate people, products, log cascade");
   owner = await ownerOfNew("maple", "Maple");
-  await addPerson(database, { email: ann, name: "Ann" });
+  await addPerson(database, { by: admin, email: ann, name: "Ann" });
 });
 
 /** Adds a product and returns the role of its owner. */
@@ -42,9 +42,9 @@ describe("a person", () => {
   it("can't be added with an address that is in use, which would give them those roles", async () => {
     await giveRole(database, { by: admin, email: ann, role: owner });
 
-    await expect(addPerson(database, { email: ann, name: "Another Ann" })).rejects.toThrow(
-      "duplicate key",
-    );
+    await expect(
+      addPerson(database, { by: admin, email: ann, name: "Another Ann" }),
+    ).rejects.toThrow("duplicate key");
   });
 
   it.each([
@@ -56,7 +56,9 @@ describe("a person", () => {
     "ann\u200b@example.org",
     "\u0430nn@example.org",
   ])("can't have the email address '%s'", async (email) => {
-    await expect(addPerson(database, { email, name: "Ann" })).rejects.toThrow("check constraint");
+    await expect(addPerson(database, { by: admin, email, name: "Ann" })).rejects.toThrow(
+      "check constraint",
+    );
   });
 });
 
@@ -74,7 +76,7 @@ describe("roles", () => {
 
   it("are taken away for one product only, and from one person only", async () => {
     const other = await ownerOfNew("birch", "Birch");
-    await addPerson(database, { email: "ben@example.org", name: "Ben" });
+    await addPerson(database, { by: admin, email: "ben@example.org", name: "Ben" });
     for (const role of [owner, other]) await giveRole(database, { by: admin, email: ann, role });
     await giveRole(database, { by: admin, email: "ben@example.org", role: owner });
 
@@ -84,13 +86,14 @@ describe("roles", () => {
     expect(await rolesOf(database, "ben@example.org")).toEqual([owner]);
   });
 
-  it("are written to the log, with who gave them", async () => {
+  it("are written to the log after the person was added, with who did it", async () => {
     await giveRole(database, { by: admin, email: ann, role: owner });
     await giveRole(database, { by: admin, email: ann, role: approver });
     await takeRole(database, { by: admin, email: ann, role: owner });
     await giveRole(database, { by: admin, email: ann, role: administrator });
 
     expect(await log()).toEqual([
+      "admin@example.org added ann@example.org",
       "admin@example.org gave ann@example.org the role owner of Maple (maple)",
       "admin@example.org gave ann@example.org the role approver",
       "admin@example.org took from ann@example.org the role owner of Maple (maple)",
@@ -119,7 +122,7 @@ describe("roles", () => {
     await takeRole(database, { by: admin, email: ann, role: approver });
 
     expect(await rolesOf(database, ann)).toEqual([owner]);
-    expect(await log()).toHaveLength(1);
+    expect(await log()).toHaveLength(2);
   });
 
   it("can't be given to someone we don't know", async () => {
@@ -135,7 +138,7 @@ describe("roles", () => {
     await takeRole(database, { by: admin, email: ann, role: owner });
     await database.query("delete from people");
 
-    expect(await log()).toHaveLength(2);
+    expect(await log()).toHaveLength(3);
   });
 
   it.each([
@@ -155,6 +158,7 @@ describe("roles", () => {
 });
 
 it("cleaning the log removes what is older than 12 months, and nothing else", async () => {
+  await database.query("truncate log");
   await database.query(
     `insert into log (at, by, action) values
       (now() - interval '12 months 1 day', 'old@example.org', 'did something'),
