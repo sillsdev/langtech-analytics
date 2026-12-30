@@ -27,7 +27,7 @@ describe("the built site", () => {
   it.each(["/", "/sign-in", "/no-such-page"])(
     "sends every security header for %s",
     async (path) => {
-      const response = await fetch(address + path);
+      const response = await fetch(address + path, { redirect: "manual" });
 
       for (const { key, value } of fixedSecurityHeaders) {
         expect(response.headers.get(key), key).toBe(value);

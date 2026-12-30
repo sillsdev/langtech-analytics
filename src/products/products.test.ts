@@ -1,12 +1,28 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { testDatabase } from "@/database/testing";
-import { addProduct, checkToken, createToken, listTokens, withdrawToken } from "./products";
+import {
+  addProduct,
+  checkToken,
+  createToken,
+  listProducts,
+  listTokens,
+  withdrawToken,
+} from "./products";
 
 const database = await testDatabase();
 
 beforeAll(async () => {
   await addProduct(database, { slug: "maple", name: "Maple" });
   await addProduct(database, { slug: "birch", name: "Birch" });
+});
+
+it("products are listed by name, each with its own id", async () => {
+  const { rows } = await database.query<{ id: number }>("select id from products order by slug");
+
+  expect(await listProducts(database)).toEqual([
+    { id: rows[0]?.id, slug: "birch", name: "Birch" },
+    { id: rows[1]?.id, slug: "maple", name: "Maple" },
+  ]);
 });
 
 describe("a product", () => {
