@@ -2,7 +2,7 @@
 
 import { notFound, redirect } from "next/navigation";
 import { database } from "@/database/database";
-import { approveAsDepartment, approveAsOwner } from "@/figures/approve";
+import { approveAsDepartment, approveAsOwner, type Outcome } from "@/figures/approve";
 import { requirePerson } from "@/people/sign-in";
 
 export async function approveAsOwnerAction(form: FormData) {
@@ -34,7 +34,7 @@ async function readApproval(form: FormData) {
 
 function showResult(
   { product, quarter }: { product: string; quarter: string },
-  outcome: Awaited<ReturnType<typeof approveAsOwner>>,
+  outcome: Outcome,
 ): never {
   if (outcome === "refused") notFound();
   // Safe to put in an address: these are the name of a product and a quarter that exist.

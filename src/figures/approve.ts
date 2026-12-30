@@ -4,7 +4,7 @@ import { writeLog } from "@/people/log";
 import { mayApproveAsDepartment, mayApproveAsOwner, type Role } from "@/people/permissions";
 import { quarterName } from "@/periods/period";
 import { approvalStates } from "./approval";
-import { loadReview } from "./review";
+import { loadReview, type Review } from "./review";
 
 interface Approval {
   /** Who approves, for the log. */
@@ -18,7 +18,7 @@ interface Approval {
   upTo: number;
 }
 
-type Outcome = "approved" | "refused" | "figures missing" | "figures changed";
+export type Outcome = "approved" | "refused" | "figures missing" | "figures changed";
 
 /** Says that the figures of a product in a quarter are ready for the department to check. */
 export async function approveAsOwner(
@@ -31,10 +31,8 @@ export async function approveAsOwner(
   const review = await loadReview(database, approval);
   if (!review || !mayApproveAsOwner(approval.roles, review.product.id)) return "refused";
   if (!review.ended || review.approval.status === "nothing received") return "refused";
-  const { length } = review.missing;
-  if (length > 0 && !approval.acceptsMissing) return "figures missing";
-  const missing = `, with ${String(length)} required figure${length === 1 ? "" : "s"} missing`;
-  return approve(database, "owner", review, approval, length > 0 ? missing : "");
+  if (review.missing.length > 0 && !approval.acceptsMissing) return "figures missing";
+  return approve(database, "owner", review, approval);
 }
 
 /** Allows the figures of a product in a quarter to be shown outside SIL. Only after the owner. */
@@ -47,9 +45,8 @@ export async function approveAsDepartment(database: Pool, approval: Approval): P
 function approve(
   database: Pool,
   level: "owner" | "department",
-  { product, period }: NonNullable<Awaited<ReturnType<typeof loadReview>>>,
+  { product, period, missing }: Review,
   { by, upTo }: Approval,
-  remark = "",
 ): Promise<Outcome> {
   return transaction(database, async (client) => {
     // New figures wait for this, so that nobody approves something that they didn't see.
@@ -58,10 +55,10 @@ function approve(
       .get(product.id)
       ?.get(period.firstDay);
     if (state?.newestId !== upTo) return "figures changed";
-    if (state.status === "department approved") return "approved";
-    const hasOwner = state.status === "owner approved";
-    if (level === "owner" && hasOwner) return "approved";
-    if (level === "department" && !hasOwner) return "refused";
+    if (state.status === "department approved" || state.status === `${level} approved`) {
+      return "approved";
+    }
+    if (level === "department" && state.status !== "owner approved") return "refused";
 
     await client.query(
       `insert into approvals (product_id, quarter_first_day, up_to_submission_id, level)
@@ -69,7 +66,14 @@ function approve(
       [product.id, period.firstDay, upTo, level],
     );
     const name = `${quarterName(period)} of ${product.name} (${product.slug})`;
-    await writeLog(client, by, `gave the ${level} approval for ${name}${remark}`);
+    await writeLog(
+      client,
+      by,
+      `gave the ${level} approval for ${name}${withMissing(missing.length)}`,
+    );
     return "approved";
   });
 }
+
+const withMissing = (count: number) =>
+  count === 0 ? "" : `, with ${String(count)} required figure${count === 1 ? "" : "s"} missing`;

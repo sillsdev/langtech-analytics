@@ -1,22 +1,21 @@
 import { writeDay, writeNumber } from "@/app/format";
-import type { loadReview } from "@/figures/review";
+import type { Review } from "@/figures/review";
 import { quarterName } from "@/periods/period";
 import { Notice } from "../../notice";
 import { approveAsDepartmentAction, approveAsOwnerAction } from "./actions";
-
-type Review = NonNullable<Awaited<ReturnType<typeof loadReview>>>;
 
 /** What the state of a quarter means, and the next approval for whoever may give it. */
 export function Approval({ review, again }: { review: Review; again: boolean }) {
   const { approval, ended, isLate, missing, reviewUntil } = review;
   const { status, changes, mayApproveAsOwner, mayApproveAsDepartment } = approval;
+  const ownerIsNext = mayApproveAsOwner && ended && (status === "draft" || status === "corrected");
+  const departmentIsNext = mayApproveAsDepartment && status === "owner approved";
 
   return (
     <>
-      {again && (
+      {again && (ownerIsNext || departmentIsNext) && (
         <Notice kind="warning" title="The quarter was not approved">
-          The figures changed while you were looking, or you didn’t confirm that some are missing.
-          Check them again.
+          Something changed while you were looking. Check the figures again.
         </Notice>
       )}
       {status === "corrected" && (
@@ -26,7 +25,7 @@ export function Approval({ review, again }: { review: Review; again: boolean }) 
             : "New figures arrived for a part of this quarter, but the figures of the quarter are the same."}
         </Notice>
       )}
-      {mayApproveAsOwner && ended && (status === "draft" || status === "corrected") && (
+      {ownerIsNext && (
         <section className="panel">
           <h2>Your review</h2>
           <p>
@@ -47,7 +46,7 @@ export function Approval({ review, again }: { review: Review; again: boolean }) 
           </form>
         </section>
       )}
-      {mayApproveAsDepartment && status === "owner approved" && (
+      {departmentIsNext && (
         <section className="panel">
           <h2>Review for the department</h2>
           <p>When you approve, these figures may be shown to anyone, also outside SIL.</p>

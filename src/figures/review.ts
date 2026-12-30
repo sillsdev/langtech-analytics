@@ -134,6 +134,8 @@ export async function loadReview(
   };
 }
 
+export type Review = NonNullable<Awaited<ReturnType<typeof loadReview>>>;
+
 /** The figures of these months, for every metric that has any. */
 const perMonth = (months: Period[], sent: Sent[]) =>
   metrics
