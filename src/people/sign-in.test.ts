@@ -50,7 +50,7 @@ describe("while developing", () => {
     });
   });
 
-  it("sends everyone else to the sign-in page", async () => {
+  it("sends someone who isn't signed in to the sign-in page", async () => {
     await expect(requirePerson(database)).rejects.toMatchObject({
       digest: expect.stringContaining(toSignIn) as string,
     });
