@@ -20,6 +20,9 @@ const { hostname, searchParams } = new URL(process.env.DATABASE_URL ?? "");
 if ((hostname !== "127.0.0.1" && hostname !== "localhost") || searchParams.has("host")) {
   throw new Error("Example data is only for a database on your own computer.");
 }
+if ((await listProducts(database())).length > 0) {
+  throw new Error("Example data is only for a database without products.");
+}
 
 await addProduct(database(), { slug: "maple", name: "Maple" });
 await addProduct(database(), { slug: "birch", name: "Birch" });
