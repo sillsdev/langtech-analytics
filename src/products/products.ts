@@ -21,7 +21,7 @@ export async function createToken(database: Pool, slug: string): Promise<string>
     "insert into product_tokens (product_id, hash) select id, $2 from products where slug = $1",
     [slug, hashOf(token)],
   );
-  if (rowCount === 0) throw new Error(`There is no product ${slug}.`);
+  if (rowCount === 0) throw noProduct(slug);
   return token;
 }
 
@@ -43,12 +43,14 @@ interface ListedToken {
 }
 
 export async function listTokens(database: Pool, slug: string): Promise<ListedToken[]> {
-  const { rows } = await database.query<ListedToken>(
-    `select id, created_at, withdrawn_at
-    from product_tokens
-    where product_id = (select id from products where slug = $1)
-    order by id`,
+  const { rows: products } = await database.query<{ id: number }>(
+    "select id from products where slug = $1",
     [slug],
+  );
+  if (!products[0]) throw noProduct(slug);
+  const { rows } = await database.query<ListedToken>(
+    "select id, created_at, withdrawn_at from product_tokens where product_id = $1 order by id",
+    [products[0].id],
   );
   return rows;
 }
@@ -63,3 +65,5 @@ export async function withdrawToken(database: Pool, id: number) {
 
 // A plain hash is enough: nobody can guess 32 random bytes, unlike a password.
 const hashOf = (token: string) => createHash("sha256").update(token).digest("hex");
+
+const noProduct = (slug: string) => new Error(`There is no product ${slug}.`);

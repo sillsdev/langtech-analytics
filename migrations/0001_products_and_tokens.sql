@@ -1,7 +1,7 @@
 create table products (
   id integer primary key generated always as identity,
   -- The name in web addresses, such as scriptureforge. Teams use it in their code, so it can stay the
-  -- same when a product gets another name.
+  -- same when a product gets another name. Never give a slug that was in use to another product.
   slug text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
   name text not null
 );
@@ -14,5 +14,3 @@ create table product_tokens (
   created_at timestamptz not null default now(),
   withdrawn_at timestamptz
 );
-
-create index on product_tokens (product_id);

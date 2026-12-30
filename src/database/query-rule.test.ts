@@ -1,9 +1,11 @@
 import { ESLint } from "eslint";
+import tseslint from "typescript-eslint";
 import { expect, it } from "vitest";
 
 // Only linting stops a query that holds input in its text, so this checks that it does.
 
-const eslint = new ESLint();
+// Without the rules that need types: loading all types can take longer than a test may.
+const eslint = new ESLint({ overrideConfig: tseslint.configs.disableTypeChecked });
 
 async function refused(call: string): Promise<boolean> {
   const code = `import type { Pool } from "pg";

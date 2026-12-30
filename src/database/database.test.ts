@@ -63,6 +63,18 @@ describe("transaction", () => {
     expect(await notes()).toEqual([]);
   });
 
+  it("gives up when another one keeps a lock, so that it doesn't wait forever", async () => {
+    await pool.query("insert into notes values ('locked')");
+    const holder = await pool.connect();
+    await holder.query("begin");
+    await holder.query("select from notes for update");
+
+    const work = transaction(pool, (client) => client.query("select from notes for update"));
+
+    await expect(work).rejects.toThrow("lock timeout");
+    holder.release(true);
+  });
+
   it("fails, keeps nothing and goes on working when the connection is lost", async () => {
     const work = transaction(pool, async (client) => {
       await client.query("insert into notes values ('first')");

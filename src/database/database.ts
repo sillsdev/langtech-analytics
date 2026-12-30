@@ -11,7 +11,12 @@ export function database(): Pool {
 export function connect(url: string | undefined): Pool {
   if (!url) throw new Error("Set DATABASE_URL to the address of the database.");
   // Without allowExitOnIdle, a script would keep running after its work is done.
-  const pool = new Pool({ connectionString: url, allowExitOnIdle: true });
+  // When all connections are in use, a request fails after 5 seconds instead of waiting forever.
+  const pool = new Pool({
+    connectionString: url,
+    allowExitOnIdle: true,
+    connectionTimeoutMillis: 5_000,
+  });
   // A database may close a connection that nobody uses. The pool then makes a new one when needed,
   // but without this listener the error would count as a crash.
   pool.on("error", (error) => {
@@ -31,7 +36,13 @@ export async function transaction<Result>(
   const ignore = () => undefined;
   client.on("error", ignore);
   try {
-    await client.query("begin");
+    // Whoever waits for a lock keeps a connection that others need. So nobody waits long for one, and
+    // nobody keeps one open without doing anything.
+    await client.query(
+      `begin;
+      set local lock_timeout = '2s';
+      set local idle_in_transaction_session_timeout = '10s'`,
+    );
     const result = await work(client);
     await client.query("commit");
     client.release();

@@ -81,6 +81,10 @@ describe("a token", () => {
     await expect(createToken(database, "oak")).rejects.toThrow("no product oak");
   });
 
+  it("can't be listed for a product that doesn't exist", async () => {
+    await expect(listTokens(database, "oak")).rejects.toThrow("no product oak");
+  });
+
   it("can't be withdrawn when it doesn't exist", async () => {
     await expect(withdrawToken(database, 999)).rejects.toThrow("no token 999 in use");
   });
