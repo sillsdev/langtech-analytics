@@ -13,12 +13,18 @@ let owner: Role;
 
 beforeEach(async () => {
   await database.query("truncate people, products, log cascade");
-  const { rows } = await database.query<{ id: number }>(
-    "insert into products (slug, name) values ('maple', 'Maple') returning id",
-  );
-  owner = { role: "owner", productId: rows[0]?.id ?? 0 };
+  owner = await ownerOfNew("maple", "Maple");
   await addPerson(database, { email: ann, name: "Ann" });
 });
+
+/** Adds a product and returns the role of its owner. */
+async function ownerOfNew(slug: string, name: string): Promise<Role> {
+  const { rows } = await database.query<{ id: number }>(
+    "insert into products (slug, name) values ($1, $2) returning id",
+    [slug, name],
+  );
+  return { role: "owner", productId: rows[0]?.id ?? 0 };
+}
 
 async function log(): Promise<string[]> {
   const { rows } = await database.query<{ line: string }>(
@@ -67,10 +73,7 @@ describe("roles", () => {
   });
 
   it("are taken away for one product only, and from one person only", async () => {
-    const birch = await database.query<{ id: number }>(
-      "insert into products (slug, name) values ('birch', 'Birch') returning id",
-    );
-    const other: Role = { role: "owner", productId: birch.rows[0]?.id ?? 0 };
+    const other = await ownerOfNew("birch", "Birch");
     await addPerson(database, { email: "ben@example.org", name: "Ben" });
     for (const role of [owner, other]) await giveRole(database, { by: admin, email: ann, role });
     await giveRole(database, { by: admin, email: "ben@example.org", role: owner });
@@ -93,6 +96,21 @@ describe("roles", () => {
       "admin@example.org took from ann@example.org the role owner of Maple (maple)",
       "admin@example.org gave ann@example.org the role administrator",
     ]);
+  });
+
+  it("stay as they were when the log can't be written", async () => {
+    await giveRole(database, { by: admin, email: ann, role: owner });
+    await database.query("alter table log add constraint broken check (false) not valid");
+
+    try {
+      const change = { by: admin, email: ann };
+      await expect(giveRole(database, { ...change, role: approver })).rejects.toThrow("broken");
+      await expect(takeRole(database, { ...change, role: owner })).rejects.toThrow("broken");
+    } finally {
+      await database.query("alter table log drop constraint broken");
+    }
+
+    expect(await rolesOf(database, ann)).toEqual([owner]);
   });
 
   it("change nothing, and leave no line in the log, when there is nothing to change", async () => {
