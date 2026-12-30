@@ -184,17 +184,21 @@ describe("the months", () => {
     await send("maple", "month/2026-12", { new_projects: 4 });
     await send("maple", "month/2026-09", { releases: 1 });
 
-    expect((await review())?.months).toEqual([
-      { name: "Active users", values: [40, undefined, undefined] },
-      { name: "New projects", values: [3, undefined, 4] },
+    const shown = (await review())?.months.map(({ name, months }) => [
+      name,
+      ...months.map(({ value }) => value),
+    ]);
+    expect(shown).toEqual([
+      ["Active users", 40, undefined, undefined],
+      ["New projects", 3, undefined, 4],
     ]);
   });
 
-  it("of five quarters show the trend in active users", async () => {
+  it("of five quarters are in a chart", async () => {
     await send("maple", "month/2025-10", { active_users: 30 });
     await send("maple", "month/2026-12", { active_users: 42 });
 
-    const trend = (await review())?.activeUsers;
+    const trend = (await review())?.charts[0]?.months;
 
     expect(trend).toHaveLength(15);
     expect(trend?.[0]).toMatchObject({ month: { firstDay: "2025-10-01" }, value: 30 });
@@ -202,10 +206,22 @@ describe("the months", () => {
     expect(trend?.at(-1)).toMatchObject({ month: { firstDay: "2026-12-01" }, value: 42 });
   });
 
+  it("give a chart for each metric that has one, with active users first", async () => {
+    await send("maple", "month/2026-02", { releases: 1 });
+    await send("maple", "month/2026-12", { downloads: 7, active_users: 42 });
+    await send("maple", "quarter/FY27Q1", { languages: 12 });
+
+    expect((await review())?.charts.map(({ metric }) => metric)).toEqual([
+      "active_users",
+      "downloads",
+      "releases",
+    ]);
+  });
+
   it("start with the first quarter that has figures", async () => {
     await send("maple", "month/2026-08", { active_users: 40 });
 
-    expect((await review())?.activeUsers.map(({ month }) => month.firstDay)).toEqual([
+    expect((await review())?.charts[0]?.months.map(({ month }) => month.firstDay)).toEqual([
       "2026-07-01",
       "2026-08-01",
       "2026-09-01",

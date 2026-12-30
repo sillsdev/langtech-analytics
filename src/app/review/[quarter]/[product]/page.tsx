@@ -7,8 +7,8 @@ import { database } from "@/database/database";
 import { loadReview } from "@/figures/review";
 import { requirePerson } from "@/people/sign-in";
 import { monthName, monthsOf, quarterName } from "@/periods/period";
+import { Menu } from "../../menu";
 import { Notice } from "../../notice";
-import { QuarterMenu } from "../../quarter-menu";
 import { MonthlyChart } from "./monthly-chart";
 
 // Without the name of the product, because this is also the title for people who may not see it.
@@ -16,12 +16,20 @@ export const metadata: Metadata = { title: "Figures of a quarter" };
 
 type Review = NonNullable<Awaited<ReturnType<typeof loadReview>>>;
 
-export default async function ReviewPage({ params }: PageProps<"/review/[quarter]/[product]">) {
+export default async function ReviewPage({
+  params,
+  searchParams,
+}: PageProps<"/review/[quarter]/[product]">) {
   const { name, roles } = await requirePerson(database());
   const review = await loadReview(database(), { ...(await params), roles, now: new Date() });
   if (!review) notFound();
-  const { product, owners, period, quarters, notApplicable, months, activeUsers } = review;
+  const { product, owners, period, quarters, notApplicable, months, charts } = review;
   const quarter = quarterName(period);
+  const asked = (await searchParams).chart;
+  const chosen = charts.find(({ metric }) => metric === asked);
+  const chart = chosen ?? charts[0];
+  const addressOf = (quarter: string, metric = chosen?.metric) =>
+    `/review/${quarter}/${product.slug}${metric ? `?chart=${metric}` : ""}`;
 
   return (
     <>
@@ -42,11 +50,12 @@ export default async function ReviewPage({ params }: PageProps<"/review/[quarter
             </h1>
             <p className="quiet">Owner: {owners.join(", ") || "nobody yet"}</p>
           </div>
-          <QuarterMenu
+          <Menu
+            label="Quarter"
             chosen={quarter}
-            quarters={quarters.map((name) => ({
+            options={quarters.map((name) => ({
               name,
-              address: `/review/${name}/${product.slug}`,
+              address: addressOf(name),
             }))}
           />
         </div>
@@ -55,8 +64,15 @@ export default async function ReviewPage({ params }: PageProps<"/review/[quarter
         {notApplicable.length > 0 && (
           <p className="quiet">Not applicable to this product: {notApplicable.join(", ")}</p>
         )}
-        {activeUsers.some(({ value }) => value !== undefined) && (
-          <MonthlyChart months={activeUsers} />
+        {chart && (
+          <MonthlyChart
+            name={chart.name}
+            months={chart.months}
+            options={charts.map(({ name, metric }) => ({
+              name,
+              address: addressOf(quarter, metric),
+            }))}
+          />
         )}
         {months.length > 0 && <Months review={review} />}
       </main>
@@ -149,12 +165,12 @@ function Months({ review: { period, months } }: { review: Review }) {
             </tr>
           </thead>
           <tbody>
-            {months.map(({ name, values }) => (
+            {months.map(({ name, months }) => (
               <tr key={name}>
                 <th scope="row">{name}</th>
-                {monthsOf(period).map((month, index) => (
+                {months.map(({ month, value }) => (
                   <td className="number" key={month.firstDay}>
-                    {writeOrDash(values[index])}
+                    {writeOrDash(value)}
                   </td>
                 ))}
               </tr>

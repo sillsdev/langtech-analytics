@@ -7,8 +7,8 @@ import { database } from "@/database/database";
 import { loadOverview } from "@/figures/review";
 import { requirePerson } from "@/people/sign-in";
 import { quarterName } from "@/periods/period";
+import { Menu } from "../menu";
 import { Notice } from "../notice";
-import { QuarterMenu } from "../quarter-menu";
 
 export const metadata: Metadata = { title: "Review" };
 
@@ -32,9 +32,10 @@ export default async function OverviewPage({ params }: PageProps<"/review/[quart
             </p>
             <h1>Review</h1>
           </div>
-          <QuarterMenu
+          <Menu
+            label="Quarter"
             chosen={quarter}
-            quarters={quarters.map((name) => ({ name, address: `/review/${name}` }))}
+            options={quarters.map((name) => ({ name, address: `/review/${name}` }))}
           />
         </div>
         {!ended && (

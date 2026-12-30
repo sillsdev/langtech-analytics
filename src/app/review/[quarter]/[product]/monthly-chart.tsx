@@ -1,5 +1,6 @@
 import { writeNumber } from "@/app/format";
 import { monthName, type Period } from "@/periods/period";
+import { Menu } from "../../menu";
 
 interface Month {
   month: Period;
@@ -11,21 +12,34 @@ const height = 190;
 const top = 24;
 const bottom = 40;
 
-/** Active users per month. The last three months are the quarter that is open. */
-export function MonthlyChart({ months }: { months: Month[] }) {
+interface Chart {
+  /** The metric that the chart shows. */
+  name: string;
+  months: Month[];
+  /** The metrics that have a chart, each with its address. */
+  options: { name: string; address: string }[];
+}
+
+/** A metric per month. The last three months are the quarter that is open. */
+export function MonthlyChart({ name, months, options }: Chart) {
   const highest = Math.max(1, ...months.map(({ value }) => value ?? 0));
   const step = width / months.length;
   const baseline = height - bottom;
 
   return (
     <section className="panel">
-      <h2>Active users per month</h2>
-      <Average months={months.slice(-3)} />
+      <div className="title">
+        <div>
+          <h2>{name} per month</h2>
+          <Average months={months.slice(-3)} />
+        </div>
+        {options.length > 1 && <Menu label="Chart" chosen={name} options={options} />}
+      </div>
       <div className="chart">
         <svg
           viewBox={`0 0 ${String(width)} ${String(height)}`}
           role="img"
-          aria-label={inWords(months)}
+          aria-label={inWords(name, months)}
         >
           <line x1={0} x2={width} y1={baseline} y2={baseline} />
           {months.map(({ month, value }, index) => {
@@ -80,8 +94,8 @@ function Average({ months }: { months: Month[] }) {
   );
 }
 
-const inWords = (months: Month[]) =>
-  `Active users per month: ${months
+const inWords = (name: string, months: Month[]) =>
+  `${name} per month: ${months
     .flatMap(({ month, value }) =>
       value === undefined ? [] : `${monthAndYear(month)} ${writeNumber(value)}`,
     )

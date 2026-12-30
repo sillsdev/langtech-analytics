@@ -104,21 +104,20 @@ export async function loadReview(
       .filter(({ required, figure }) => required && figure.value === undefined)
       .map(({ name }) => name),
     notApplicable: rows.filter(isLeftOut).map(({ name }) => name),
-    months: monthsWithFigures(period, sent),
-    activeUsers: lastFive
-      .filter(isShown)
-      .flatMap(monthsOf)
-      .map((month) => ({ month, value: monthValue("active_users", month, sent) })),
+    months: perMonth(monthsOf(period), sent),
+    charts: perMonth(lastFive.filter(isShown).flatMap(monthsOf), sent),
   };
 }
 
-const monthsWithFigures = (quarter: Period, sent: Sent[]) =>
+/** The figures of these months, for every metric that has any. */
+const perMonth = (months: Period[], sent: Sent[]) =>
   metrics
     .map((metric) => ({
+      metric,
       name: metricDetails[metric].name,
-      values: monthsOf(quarter).map((month) => monthValue(metric, month, sent)),
+      months: months.map((month) => ({ month, value: monthValue(metric, month, sent) })),
     }))
-    .filter(({ values }) => values.some((value) => value !== undefined));
+    .filter(({ months }) => months.some(({ value }) => value !== undefined));
 
 /** The products whose figures someone may see before anyone approved them, and since which quarter. */
 async function visibleProducts(database: Pool, roles: Role[], now: Date) {
