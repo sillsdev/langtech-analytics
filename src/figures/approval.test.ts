@@ -1,0 +1,230 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { testDatabase } from "@/database/testing";
+import type { Role } from "@/people/permissions";
+import { parsePeriod, type Period } from "@/periods/period";
+import { addProduct, checkToken, createToken, listProducts } from "@/products/products";
+import { isLate, reviewUntil } from "./approval";
+import { approveAsOwner } from "./approve";
+import type { Figures } from "./figures";
+import { loadOverview, loadReview } from "./review";
+import { storeFigures } from "./storage";
+
+const database = await testDatabase();
+const approver: Role[] = [{ role: "approver" }];
+const staff: Role[] = [];
+const now = new Date("2027-01-10T12:00:00Z");
+
+let maple: number;
+
+beforeEach(async () => {
+  await database.query("truncate products, log cascade");
+  await addProduct(database, { slug: "maple", name: "Maple" });
+  await addProduct(database, { slug: "birch", name: "Birch" });
+  maple = (await listProducts(database)).find(({ slug }) => slug === "maple")?.id ?? 0;
+});
+
+function period(address: string): Period {
+  const [kind = "", text = ""] = address.split("/");
+  const read = parsePeriod(kind, text);
+  if ("problem" in read) throw new Error(read.problem);
+  return read.period;
+}
+
+async function send(product: string, address: string, figures: Figures) {
+  const token = await checkToken(database, await createToken(database, product));
+  if (!token) throw new Error("The token is not valid.");
+  const sender = { productId: token.productId, tokenId: token.id };
+  await storeFigures(database, sender, period(address), figures);
+}
+
+const review = (roles = approver, product = "maple", quarter = "FY27Q1") =>
+  loadReview(database, { roles, product, quarter, now });
+
+/** Approves what the page shows now, unless the test says otherwise. */
+async function approve(change: Partial<Parameters<typeof approveAsOwner>[1]> = {}) {
+  const shown = await review();
+  return approveAsOwner(database, {
+    by: "owen@example.org",
+    roles: approver,
+    product: "maple",
+    quarter: "FY27Q1",
+    now,
+    upTo: shown?.approval.newestId ?? 0,
+    acceptsMissing: true,
+    ...change,
+  });
+}
+
+const log = async () =>
+  (await database.query<{ by: string; action: string }>("select by, action from log")).rows;
+
+describe("approving a quarter", () => {
+  beforeEach(async () => {
+    await send("maple", "quarter/FY27Q1", { languages: 12 });
+  });
+
+  it("makes its figures approved, and writes down who did it", async () => {
+    expect((await review())?.approval.status).toBe("draft");
+    expect(await approve()).toBe("approved");
+
+    expect((await review())?.approval.status).toBe("owner approved");
+    expect(await log()).toEqual([
+      {
+        by: "owen@example.org",
+        action:
+          "gave the owner approval for FY27Q1 of Maple (maple), with 9 required figures missing",
+      },
+    ]);
+  });
+
+  it("is for owners and approvers", async () => {
+    for (const roles of [
+      staff,
+      [{ role: "administrator" }],
+      [{ role: "member", productId: maple }],
+      [{ role: "owner", productId: maple + 1 }],
+    ] satisfies Role[][]) {
+      expect(await approve({ roles })).toBe("refused");
+    }
+    expect((await review())?.approval.status).toBe("draft");
+    expect(await log()).toEqual([]);
+
+    expect(await approve({ roles: [{ role: "owner", productId: maple }] })).toBe("approved");
+  });
+
+  it("asks to accept that required figures are missing", async () => {
+    expect(await approve({ acceptsMissing: false })).toBe("figures missing");
+    expect((await review())?.approval.status).toBe("draft");
+  });
+
+  it("needs no question when nothing is missing", async () => {
+    const { rows } = await database.query<{ metric: string }>("select metric from figures");
+    expect(rows).toHaveLength(1);
+    await database.query(
+      `insert into metric_settings
+      select $1, metric, 'desired' from unnest($2::text[]) as metric`,
+      [
+        maple,
+        [
+          "active_users",
+          "active_projects",
+          "new_projects",
+          "user_countries",
+          "downloads",
+          "installs",
+          "releases",
+          "support_tickets",
+          "community_topics",
+        ],
+      ],
+    );
+
+    expect(await approve({ acceptsMissing: false })).toBe("approved");
+    expect((await log())[0]?.action).toBe("gave the owner approval for FY27Q1 of Maple (maple)");
+  });
+
+  it("is only for the figures that someone saw", async () => {
+    const upTo = (await review())?.approval.newestId ?? 0;
+    await send("maple", "quarter/FY27Q1", { languages: 13 });
+
+    expect(await approve({ upTo })).toBe("figures changed");
+    expect((await review())?.approval.status).toBe("draft");
+  });
+
+  it("changes nothing the second time", async () => {
+    await approve();
+
+    expect(await approve()).toBe("approved");
+    expect(await log()).toHaveLength(1);
+  });
+
+  it.each([
+    ["a quarter that still runs", { quarter: "FY27Q2" }],
+    ["a quarter that does not exist", { quarter: "FY27Q5" }],
+    ["a product that does not exist", { product: "oak" }],
+    ["a product without figures", { product: "birch" }],
+  ])("is not possible for %s", async (_, change) => {
+    await send("maple", "week/2027-01-04", { releases: 1 }); // In FY27Q2.
+    expect(await approve(change)).toBe("refused");
+    expect(await log()).toEqual([]);
+  });
+});
+
+describe("a correction after approval", () => {
+  beforeEach(async () => {
+    await send("maple", "quarter/FY27Q1", { languages: 12, releases: 2 });
+    await approve();
+  });
+
+  it("makes the quarter a draft again, and shows what changed", async () => {
+    await send("maple", "quarter/FY27Q1", { languages: 13, releases: 2, installs: 5 });
+
+    expect((await review())?.approval).toMatchObject({
+      status: "corrected",
+      changes: [
+        { name: "Languages", before: 12, after: 13 },
+        { name: "Installs", before: undefined, after: 5 },
+      ],
+    });
+  });
+
+  it.each(["day/2026-12-31", "week/2026-12-21", "month/2026-10"])(
+    "also counts for %s",
+    async (address) => {
+      await send("maple", address, { support_tickets: 1 });
+
+      expect((await review())?.approval.status).toBe("corrected");
+    },
+  );
+
+  it("does not touch another quarter or product", async () => {
+    await send("maple", "quarter/FY26Q4", { languages: 9 });
+    // This week starts in the quarter, but ends in the next one.
+    await send("maple", "week/2026-12-28", { languages: 9 });
+    await send("birch", "quarter/FY27Q1", { languages: 9 });
+
+    expect((await review())?.approval.status).toBe("owner approved");
+  });
+
+  it("is over after approving again", async () => {
+    await send("maple", "quarter/FY27Q1", { languages: 13 });
+    await approve();
+
+    expect((await review())?.approval.status).toBe("owner approved");
+  });
+
+  it("is not one when the same figures arrive again", async () => {
+    await send("maple", "quarter/FY27Q1", { languages: 12, releases: 2 });
+
+    expect((await review())?.approval.status).toBe("owner approved");
+  });
+});
+
+it("an approval by the owner shows nothing to someone without a role for the product", async () => {
+  await send("maple", "quarter/FY27Q1", { languages: 12 });
+  await approve();
+
+  for (const roles of [staff, [{ role: "owner" as const, productId: maple + 1 }]]) {
+    expect(await review(roles)).toBeUndefined();
+    const overview = await loadOverview(database, { roles, quarter: "FY27Q1", now });
+    expect(overview?.products.filter(({ name }) => name === "Maple")).toEqual([]);
+  }
+});
+
+describe("the time to review", () => {
+  const quarter = period("quarter/FY27Q1");
+
+  it("is three weeks after the quarter ends", () => {
+    expect(reviewUntil(quarter)).toBe("2027-01-21");
+    expect(isLate(quarter, "draft", new Date("2027-01-21T23:59:59Z"))).toBe(false);
+    expect(isLate(quarter, "draft", new Date("2027-01-22T00:00:00Z"))).toBe(true);
+  });
+
+  // A correction can arrive long after that date, so its owner is not late.
+  it.each(["owner approved", "corrected"] as const)(
+    "no longer counts when a quarter is %s",
+    (status) => {
+      expect(isLate(quarter, status, new Date("2027-01-22T00:00:00Z"))).toBe(false);
+    },
+  );
+});

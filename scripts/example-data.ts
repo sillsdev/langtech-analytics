@@ -2,6 +2,8 @@ import { database } from "@/database/database";
 import { addPerson, giveRole } from "@/people/people";
 import type { Role } from "@/people/permissions";
 import type { Figures } from "@/figures/figures";
+import { approveAsOwner } from "@/figures/approve";
+import { loadReview } from "@/figures/review";
 import { storeFigures } from "@/figures/storage";
 import {
   daysOf,
@@ -9,6 +11,7 @@ import {
   lastEndedQuarter,
   monthsOf,
   moveQuarter,
+  quarterName,
   quarterOf,
   type Period,
 } from "@/periods/period";
@@ -55,17 +58,18 @@ const sendBirch = await senderFor("birch");
 const thisQuarter = quarterOf(new Date());
 const lastQuarter = lastEndedQuarter(new Date());
 
+const earlierFigures = (index: number) => ({
+  active_users: 410 + 17 * index,
+  active_projects: 150 + 5 * index,
+  new_projects: 9 + index,
+  languages: 88 + 3 * index,
+  releases: 4,
+  support_tickets: 21 - index,
+  community_topics: 1200 + 40 * index,
+});
 for (const [index, quarters] of [-5, -4, -3, -2].entries()) {
   const quarter = moveQuarter(thisQuarter, quarters);
-  await sendMaple(quarter, {
-    active_users: 410 + 17 * index,
-    active_projects: 150 + 5 * index,
-    new_projects: 9 + index,
-    languages: 88 + 3 * index,
-    releases: 4,
-    support_tickets: 21 - index,
-    community_topics: 1200 + 40 * index,
-  });
+  await sendMaple(quarter, earlierFigures(index));
   for (const [number, month] of monthsOf(quarter).entries()) {
     await sendMaple(month, { active_users: 190 + 8 * index + 5 * number });
   }
@@ -108,6 +112,21 @@ for (const month of monthsOf(thisQuarter).filter((month) => hasEnded(month, new 
     support_tickets: 5,
   });
 }
+
+async function approve(quarter: Period) {
+  const asked = {
+    roles: [{ role: "owner" as const, productId: maple?.id ?? 0 }],
+    product: "maple",
+    quarter: quarterName(quarter),
+    now: new Date(),
+  };
+  const upTo = (await loadReview(database(), asked))?.approval.newestId ?? 0;
+  const by = "owen@example.org";
+  await approveAsOwner(database(), { ...asked, by, upTo, acceptsMissing: true });
+}
+
+for (const quarters of [-3, -2, -1]) await approve(moveQuarter(lastQuarter, quarters));
+await sendMaple(moveQuarter(lastQuarter, -2), { ...earlierFigures(2), languages: 96 });
 
 await database().query(
   `insert into metric_settings (product_id, metric, setting) values

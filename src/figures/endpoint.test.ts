@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { testDatabase } from "@/database/testing";
 import { addProduct, createToken, listTokens, withdrawToken } from "@/products/products";
+import { approveAsOwner } from "./approve";
 import { getFigures, putFigures } from "./endpoint";
+import { loadReview } from "./review";
 
 const now = new Date("2026-11-05T12:00:00Z");
 const october = "maple/month/2026-10";
@@ -299,5 +301,41 @@ describe("every response", () => {
     await put(october, { metrics: { active_users: 1 } }, { authorization: "Bearer wrong" });
 
     for (const spy of log) expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe("the status of figures", () => {
+  const inside = "week/2026-09-21";
+  // Starts in FY26Q4, but ends in the quarter after it.
+  const outside = "week/2026-09-28";
+  const statusOf = async (response: Response) =>
+    ((await response.json()) as { status: string }).status;
+
+  beforeEach(async () => {
+    for (const period of ["quarter/FY26Q4", inside, outside]) {
+      await put(`maple/${period}`, { metrics: { releases: 1 } });
+    }
+    const asked = {
+      roles: [{ role: "approver" as const }],
+      product: "maple",
+      quarter: "FY26Q4",
+      now,
+    };
+    const upTo = (await loadReview(database, asked))?.approval.newestId ?? 0;
+    const by = "petra@example.org";
+    await approveAsOwner(database, { ...asked, by, upTo, acceptsMissing: true });
+  });
+
+  it("follows the quarter in which their period ends", async () => {
+    expect(await statusOf(await get("maple/quarter/FY26Q4"))).toBe("owner_approved");
+    expect(await statusOf(await get(`maple/${inside}`))).toBe("owner_approved");
+    expect(await statusOf(await get(`maple/${outside}`))).toBe("draft");
+  });
+
+  it("is draft again for the whole quarter after a correction", async () => {
+    const sent = await put(`maple/${inside}`, { metrics: { releases: 2 } });
+
+    expect(await statusOf(sent)).toBe("draft");
+    expect(await statusOf(await get("maple/quarter/FY26Q4"))).toBe("draft");
   });
 });

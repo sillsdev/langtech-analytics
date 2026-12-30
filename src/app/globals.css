@@ -27,6 +27,7 @@
   --green-wash: #edf5ea;
   --gray-wash: #efefef;
   --red-dark: #a6121f;
+  --red-wash: #fbe8e9;
 }
 
 * {
@@ -96,6 +97,15 @@ button {
 
 button:hover {
   background: var(--blue-wash-light);
+}
+
+button.primary {
+  background: var(--blue);
+  color: var(--surface);
+}
+
+button.primary:hover {
+  background: var(--blue-dark);
 }
 
 /* The icons are from Lucide, as in the design system. */
@@ -284,8 +294,28 @@ header form {
   white-space: nowrap;
 }
 
-.badge.draft {
+.badges {
+  display: inline-flex;
+  gap: 0.375rem;
+}
+
+.badge:is(.draft, .corrected) {
   background: var(--yellow-wash);
+}
+
+.badge.approved {
+  background: var(--green-wash);
+}
+
+.badge.late {
+  background: var(--red-wash);
+}
+
+.approve {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
 }
 
 .notice {

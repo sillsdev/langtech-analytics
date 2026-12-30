@@ -243,8 +243,8 @@ describe("the overview of a quarter", () => {
     await send("birch", "quarter/FY27Q1", { releases: 2, installs: 3 });
 
     expect((await overview())?.products).toMatchObject([
-      { name: "Birch", required: 10, found: 2, hasFigures: true },
-      { name: "Maple", required: 8, found: 1, hasFigures: true },
+      { name: "Birch", required: 10, found: 2, status: "draft" },
+      { name: "Maple", required: 8, found: 1, status: "draft" },
     ]);
   });
 
@@ -262,9 +262,9 @@ describe("the overview of a quarter", () => {
   it("shows which products have nothing in this quarter", async () => {
     await send("maple", "quarter/FY26Q4", { releases: 2 });
 
-    expect((await overview())?.products.map(({ hasFigures }) => hasFigures)).toEqual([
-      false,
-      false,
+    expect((await overview())?.products.map(({ status }) => status)).toEqual([
+      "nothing received",
+      "nothing received",
     ]);
   });
 

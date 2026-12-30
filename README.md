@@ -3,8 +3,8 @@
 Collects usage totals from SIL Language Technology products, lets product owners review and approve
 them, and shows them in dashboards. It replaces a spreadsheet that teams fill in by hand.
 
-The project is at the start: products can send their figures, and people with a role for a product can
-see them. Approving figures and the dashboards come next.
+The project is at the start: products can send their figures, and owners can approve them for the
+department to check. The approval of the department and the dashboards come next.
 
 ## Run it
 
@@ -36,7 +36,7 @@ the Postgres from Docker, and remove them again.
 | Where                                | What                                                      |
 | ------------------------------------ | --------------------------------------------------------- |
 | `src/app/`                           | Pages and endpoints                                       |
-| `src/figures/`                       | Sending, storing and reading figures                      |
+| `src/figures/`                       | Sending, storing, reading and approving figures           |
 | `src/periods/`                       | The rules for days, weeks, months and quarters            |
 | `src/products/`                      | Products and their tokens                                 |
 | `src/people/`                        | People, their roles, signing in and what each role may do |
