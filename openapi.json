@@ -1,0 +1,434 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "LangTech Analytics API",
+    "version": "1",
+    "description": "Products send their usage totals per day, week, month or quarter. Send totals only: never names, email addresses, IP addresses, user IDs or single events.",
+    "license": {
+      "name": "MIT",
+      "identifier": "MIT"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "The site on your own computer"
+    }
+  ],
+  "security": [
+    {
+      "productToken": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Figures",
+      "description": "The usage totals of a product"
+    }
+  ],
+  "paths": {
+    "/v1/products/{product}/figures/{kind}/{period}": {
+      "parameters": [
+        {
+          "name": "product",
+          "in": "path",
+          "required": true,
+          "description": "The product's name in web addresses.",
+          "schema": {
+            "type": "string"
+          },
+          "example": "scriptureforge"
+        },
+        {
+          "name": "kind",
+          "in": "path",
+          "required": true,
+          "description": "The kind of period.",
+          "schema": {
+            "type": "string",
+            "enum": ["day", "week", "month", "quarter"]
+          },
+          "example": "month"
+        },
+        {
+          "name": "period",
+          "in": "path",
+          "required": true,
+          "description": "Which period, in UTC. A day is its date, a week is the Monday it starts on, a month is its year and month, and a quarter is an SIL fiscal quarter: FY27Q1 is October to December 2026.",
+          "schema": {
+            "type": "string"
+          },
+          "examples": {
+            "month": {
+              "value": "2026-10"
+            },
+            "day": {
+              "value": "2026-10-15"
+            },
+            "week": {
+              "value": "2026-10-12"
+            },
+            "quarter": {
+              "value": "FY27Q1"
+            }
+          }
+        }
+      ],
+      "put": {
+        "operationId": "putFigures",
+        "tags": ["Figures"],
+        "summary": "Send the figures for a period",
+        "description": "Replaces all figures that the product sent for this period, so include every metric. Leave a metric out when you don't have it, and send 0 only when the count really is zero. Earlier figures are kept. Sending the same figures again changes nothing, so a retry is safe.",
+        "requestBody": {
+          "required": true,
+          "description": "At most 16 KB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["metrics"],
+                "additionalProperties": false,
+                "properties": {
+                  "metrics": {
+                    "$ref": "#/components/schemas/Metrics"
+                  }
+                }
+              },
+              "example": {
+                "metrics": {
+                  "active_users": 42,
+                  "active_projects": 18,
+                  "new_projects": 3,
+                  "languages": 15
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The figures that count now for this period.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredFigures"
+                },
+                "example": {
+                  "product": "scriptureforge",
+                  "period": "month/2026-10",
+                  "status": "draft",
+                  "metrics": {
+                    "active_users": 42,
+                    "active_projects": 18,
+                    "new_projects": 3,
+                    "languages": 15
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid JSON, or the period is not valid or has not ended yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "This period has not ended yet. Periods run in UTC."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or withdrawn.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The kind of token to send.",
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "Send a valid product token."
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token belongs to another product.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "This token belongs to another product."
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is larger than 16 KB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "The request is too large."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A metric name is unknown, or a value is not a whole number of 0 or more. Nothing is stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "The value of downloads must be a whole number of 0 or more."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Something went wrong on our side. It is safe to send the request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "Something went wrong on our side."
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "getFigures",
+        "tags": ["Figures"],
+        "summary": "Read back the figures for a period",
+        "description": "Returns the figures that count now, so a team can check what arrived.",
+        "responses": {
+          "200": {
+            "description": "The figures that count now for this period.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredFigures"
+                },
+                "example": {
+                  "product": "scriptureforge",
+                  "period": "month/2026-10",
+                  "status": "draft",
+                  "metrics": {
+                    "active_users": 42,
+                    "active_projects": 18,
+                    "new_projects": 3,
+                    "languages": 15
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The period is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "Write a month as 2026-10."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or withdrawn.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The kind of token to send.",
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "Send a valid product token."
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token belongs to another product.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "This token belongs to another product."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The product sent no figures for this period.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "There are no figures for this period."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Something went wrong on our side. It is safe to send the request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "Something went wrong on our side."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "productToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The secret token of the product. It opens the figures of that product only."
+      }
+    },
+    "schemas": {
+      "Metrics": {
+        "type": "object",
+        "description": "The figures to count, each a whole number for the whole period.",
+        "minProperties": 1,
+        "additionalProperties": false,
+        "properties": {
+          "active_users": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "People who used the product at least once. Signed-in users where possible, otherwise the product's own approximation."
+          },
+          "active_projects": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Projects with at least one meaningful event. A product without projects counts languages."
+          },
+          "new_projects": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Projects created."
+          },
+          "user_countries": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Different countries where users are."
+          },
+          "languages": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Different project languages worked on, not the language of the screens."
+          },
+          "downloads": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Downloads."
+          },
+          "installs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "First runs on a device."
+          },
+          "releases": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Releases of any type: stable, beta and alpha."
+          },
+          "support_tickets": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "New support requests, without internal development issues."
+          },
+          "community_topics": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "New support topics started by the community."
+          }
+        }
+      },
+      "StoredFigures": {
+        "type": "object",
+        "required": ["product", "period", "status", "metrics"],
+        "properties": {
+          "product": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "description": "The period as it is written in the address."
+          },
+          "status": {
+            "type": "string",
+            "enum": ["draft"],
+            "description": "Draft figures are visible to the product team and its director."
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/Metrics"
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": ["problem"],
+        "properties": {
+          "problem": {
+            "type": "string",
+            "description": "What is wrong, in plain words."
+          }
+        }
+      }
+    }
+  }
+}
