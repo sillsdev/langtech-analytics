@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from "pg";
-import { dayAfter, moveQuarter, type Period } from "@/periods/period";
+import { dayAfter, hasEnded, moveQuarter, type Period } from "@/periods/period";
 
 const daysToReview = 21;
 
@@ -10,7 +10,7 @@ export const reviewUntil = (quarter: Period) =>
 export const isLate = (quarter: Period, status: Status, now: Date) =>
   // Someone did approve a corrected quarter, and the correction can arrive long after this date.
   (status === "draft" || status === "nothing received") &&
-  now >= new Date(dayAfter(moveQuarter(quarter, 1).firstDay, daysToReview));
+  hasEnded({ kind: "day", firstDay: reviewUntil(quarter) }, now);
 
 /** How far a quarter is, for the people who review it. */
 export type Status = ApprovalState["status"] | "nothing received";

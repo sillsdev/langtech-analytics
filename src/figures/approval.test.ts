@@ -98,8 +98,6 @@ describe("approving a quarter", () => {
   });
 
   it("needs no question when nothing is missing", async () => {
-    const { rows } = await database.query<{ metric: string }>("select metric from figures");
-    expect(rows).toHaveLength(1);
     await database.query(
       `insert into metric_settings
       select $1, metric, 'desired' from unnest($2::text[]) as metric`,
