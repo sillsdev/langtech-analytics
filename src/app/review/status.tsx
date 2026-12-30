@@ -4,6 +4,7 @@ const words: Record<Name, string> = {
   draft: "Draft",
   corrected: "Corrected",
   "owner approved": "Owner approved",
+  "department approved": "Department approved",
   "nothing received": "Nothing received",
 };
 

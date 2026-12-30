@@ -3,7 +3,7 @@ import { readText } from "@/api/body";
 import { json, problem } from "@/api/responses";
 import { hasEnded, parsePeriod, periodAddress, quarterOfEnd, type Period } from "@/periods/period";
 import { checkAccess, refuseToken, type Sender } from "@/products/access";
-import { approvalStates } from "./approval";
+import { approvalStates, type ApprovalState } from "./approval";
 import { parseFigures, type Figures } from "./figures";
 import { currentFigures, storeFigures } from "./storage";
 
@@ -62,6 +62,14 @@ export async function getFigures(
     : problem(404, "There are no figures for this period.");
 }
 
+const statusNames: Record<ApprovalState["status"], string> = {
+  draft: "draft",
+  // Waits for approval like any other draft.
+  corrected: "draft",
+  "owner approved": "owner_approved",
+  "department approved": "department_approved",
+};
+
 async function stored(
   database: Pool,
   { productId }: Sender,
@@ -72,8 +80,7 @@ async function stored(
   const quarter = (await approvalStates(database, [productId]))
     .get(productId)
     ?.get(quarterOfEnd(period).firstDay);
-  // A corrected quarter waits for approval like any other draft.
-  const status = quarter?.status === "owner approved" ? "owner_approved" : "draft";
+  const status = statusNames[quarter?.status ?? "draft"];
   return json(200, { product, period: periodAddress(period), status, metrics });
 }
 

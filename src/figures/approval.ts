@@ -17,10 +17,10 @@ export type Status = ApprovalState["status"] | "nothing received";
 
 export interface ApprovalState {
   /** Corrected: it was approved, but newer figures arrived since. */
-  status: "draft" | "owner approved" | "corrected";
+  status: "draft" | "owner approved" | "department approved" | "corrected";
   /** The newest submission for the quarter. */
   newestId: number;
-  /** The newest submission that was ever approved. */
+  /** The newest submission that an owner ever approved. */
   approvedId: number | null;
 }
 
@@ -43,16 +43,23 @@ export async function approvalStates(
     )
     select
       quarters.product_id as "productId", first_day::text as quarter, newest_id as "newestId",
-      max(up_to_submission_id) as "approvedId",
+      by_owner as "approvedId",
       case
-        when max(up_to_submission_id) is null then 'draft'
-        when max(up_to_submission_id) < newest_id then 'corrected'
+        when by_owner is null then 'draft'
+        when by_owner < newest_id then 'corrected'
+        when by_department = newest_id then 'department approved'
         else 'owner approved'
       end as status
     from quarters
-    left join approvals
-      on approvals.product_id = quarters.product_id and quarter_first_day = first_day
-    group by quarters.product_id, first_day, newest_id`,
+    left join (
+      select
+        product_id, quarter_first_day,
+        max(up_to_submission_id) filter (where level = 'owner') as by_owner,
+        max(up_to_submission_id) filter (where level = 'department') as by_department
+      from approvals
+      group by product_id, quarter_first_day
+    ) as given
+      on given.product_id = quarters.product_id and quarter_first_day = first_day`,
     [productIds],
   );
   const states = new Map<number, Map<string, ApprovalState>>();
