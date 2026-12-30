@@ -1,5 +1,5 @@
-import { writeMonth, writeNumber } from "@/app/format";
-import type { Period } from "@/periods/period";
+import { writeNumber } from "@/app/format";
+import { monthName, type Period } from "@/periods/period";
 
 interface Month {
   month: Period;
@@ -53,7 +53,7 @@ export function MonthlyChart({ months }: { months: Month[] }) {
                   </>
                 )}
                 <text className="axis" x={middle} y={baseline + 17}>
-                  {writeMonth(month, "short")}
+                  {monthName(month, "short")}
                 </text>
                 {(index === 0 || month.firstDay.slice(5, 7) === "01") && (
                   <text className="axis" x={middle} y={baseline + 33}>
@@ -87,5 +87,4 @@ const inWords = (months: Month[]) =>
     )
     .join(", ")}`;
 
-const monthAndYear = (month: Period) =>
-  `${writeMonth(month, "long")} ${month.firstDay.slice(0, 4)}`;
+const monthAndYear = (month: Period) => `${monthName(month, "long")} ${month.firstDay.slice(0, 4)}`;

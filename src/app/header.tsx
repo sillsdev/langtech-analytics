@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { signOutAction } from "./sign-in/actions";
 
-/** The bar at the top of every page. Without a name it is for someone who isn't signed in. */
+/**
+ * The bar at the top of every page. Without a name it is for a page that doesn't check who is signed
+ * in.
+ */
 export function Header({ name }: { name?: string }) {
   return (
     <header>

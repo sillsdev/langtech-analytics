@@ -69,8 +69,8 @@ describe("signing in to the built site", () => {
     },
   );
 
-  it("is needed for the figures of a product", async () => {
-    const response = await fetch(`${address}/review/FY27Q1/maple`, { redirect: "manual" });
+  it.each(["/review/FY27Q1", "/review/FY27Q1/maple"])("is needed for %s", async (path) => {
+    const response = await fetch(`${address}${path}`, { redirect: "manual" });
 
     expect(response.status).toBe(307);
     expect(response.headers.get("Location")).toBe("/sign-in");

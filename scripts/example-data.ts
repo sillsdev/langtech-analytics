@@ -3,7 +3,15 @@ import { addPerson, giveRole } from "@/people/people";
 import type { Role } from "@/people/permissions";
 import type { Figures } from "@/figures/figures";
 import { storeFigures } from "@/figures/storage";
-import { quarterOf, daysOf, hasEnded, monthsOf, moveQuarter, type Period } from "@/periods/period";
+import {
+  daysOf,
+  hasEnded,
+  lastEndedQuarter,
+  monthsOf,
+  moveQuarter,
+  quarterOf,
+  type Period,
+} from "@/periods/period";
 import { addProduct, checkToken, createToken, listProducts } from "@/products/products";
 
 // Made-up people must never end up between real ones.
@@ -42,7 +50,7 @@ async function senderFor(slug: string) {
 const sendMaple = await senderFor("maple");
 const sendBirch = await senderFor("birch");
 const thisQuarter = quarterOf(new Date());
-const lastQuarter = moveQuarter(thisQuarter, -1);
+const lastQuarter = lastEndedQuarter(new Date());
 
 for (const [index, quarters] of [-5, -4, -3, -2].entries()) {
   const quarter = moveQuarter(thisQuarter, quarters);

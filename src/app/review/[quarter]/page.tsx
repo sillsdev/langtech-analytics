@@ -19,7 +19,7 @@ export default async function OverviewPage({ params }: PageProps<"/review/[quart
   const overview = await loadOverview(database(), { ...(await params), roles, now: new Date() });
   if (!overview) notFound();
   const { period, ended, quarters, products } = overview;
-  const quarter = quarterName(period.firstDay);
+  const quarter = quarterName(period);
 
   return (
     <>

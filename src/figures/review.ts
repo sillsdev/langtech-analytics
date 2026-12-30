@@ -2,16 +2,17 @@ import type { Pool } from "pg";
 import { listOwners } from "@/people/people";
 import { maySeeDrafts, type Role } from "@/people/permissions";
 import {
-  quarterOf,
   hasEnded,
+  lastEndedQuarter,
   monthsOf,
   moveQuarter,
   parsePeriod,
   quarterName,
+  quarterOf,
   type Period,
 } from "@/periods/period";
 import { listProducts } from "@/products/products";
-import { metricDetails, metrics } from "./figures";
+import { metricDetails, metrics, type Metric } from "./figures";
 import { monthValue, quarterFigure, type Sent } from "./quarter";
 import { figuresBetween, firstDays, metricSettings } from "./storage";
 
@@ -28,8 +29,11 @@ export async function loadOverview(database: Pool, { roles, quarter, now }: Ques
   if (!period) return undefined;
 
   const all = await visibleProducts(database, roles, now);
-  const quarters = quartersSince(earliest([lastEnded(now), ...all.map(({ since }) => since)]), now);
-  if (!quarters.includes(nameOf(period))) return undefined;
+  const quarters = quartersSince(
+    earliest([lastEndedQuarter(now), ...all.map(({ since }) => since)]),
+    now,
+  );
+  if (!quarters.includes(quarterName(period))) return undefined;
   const products = all.filter(({ since }) => since.firstDay <= period.firstDay);
   const ids = products.map(({ id }) => id);
   const sent = await figuresBetween(database, ids, period, moveQuarter(period, 1));
@@ -43,8 +47,7 @@ export async function loadOverview(database: Pool, { roles, quarter, now }: Ques
     products: products.map((product) => {
       const own = sent.get(product.id) ?? [];
       const required = metrics.filter((metric) => !settings.get(product.id)?.[metric]);
-      const isThere = (metric: (typeof metrics)[number]) =>
-        quarterFigure(metric, period, own).value !== undefined;
+      const isThere = (metric: Metric) => quarterFigure(metric, period, own).value !== undefined;
       return {
         ...product,
         owners: owners.get(product.id) ?? [],
@@ -95,7 +98,7 @@ export async function loadReview(
     period,
     ended: hasEnded(period, now),
     quarters: quartersSince(product.since, now),
-    quarterBefore: isShown(before) ? nameOf(before) : undefined,
+    quarterBefore: isShown(before) ? quarterName(before) : undefined,
     rows: rows.filter((row) => !isLeftOut(row)),
     missing: rows
       .filter(({ required, figure }) => required && figure.value === undefined)
@@ -127,12 +130,10 @@ async function visibleProducts(database: Pool, roles: Role[], now: Date) {
   return products.map((product) => {
     const day = days.get(product.id);
     // Always the last quarter that ended too, or nobody would notice a product that sends nothing.
-    const since = earliest([lastEnded(now), ...(day ? [quarterOf(new Date(day))] : [])]);
+    const since = earliest([lastEndedQuarter(now), ...(day ? [quarterOf(new Date(day))] : [])]);
     return { ...product, since };
   });
 }
-
-const lastEnded = (now: Date) => moveQuarter(quarterOf(now), -1);
 
 const earliest = (quarters: [Period, ...Period[]]) =>
   quarters.reduce((first, quarter) => (quarter.firstDay < first.firstDay ? quarter : first));
@@ -147,10 +148,8 @@ function readQuarter(text: string, now: Date): Period | undefined {
 function quartersSince(first: Period, now: Date): string[] {
   const names: string[] = [];
   for (let quarter = quarterOf(now); quarter.firstDay >= first.firstDay;) {
-    names.push(nameOf(quarter));
+    names.push(quarterName(quarter));
     quarter = moveQuarter(quarter, -1);
   }
   return names;
 }
-
-const nameOf = ({ firstDay }: Period) => quarterName(firstDay);

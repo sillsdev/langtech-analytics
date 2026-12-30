@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { writeChange, writeDay, writeMonth, writeNumber, writeQuarter } from "@/app/format";
+import { writeChange, writeDay, writeNumber, writeQuarter } from "@/app/format";
 import { Header } from "@/app/header";
 import { database } from "@/database/database";
 import { loadReview } from "@/figures/review";
 import { requirePerson } from "@/people/sign-in";
-import { monthsOf, quarterName } from "@/periods/period";
+import { monthName, monthsOf, quarterName } from "@/periods/period";
 import { Notice } from "../../notice";
 import { QuarterMenu } from "../../quarter-menu";
 import { MonthlyChart } from "./monthly-chart";
@@ -21,7 +21,7 @@ export default async function ReviewPage({ params }: PageProps<"/review/[quarter
   const review = await loadReview(database(), { ...(await params), roles, now: new Date() });
   if (!review) notFound();
   const { product, owners, period, quarters, notApplicable, months, activeUsers } = review;
-  const quarter = quarterName(period.firstDay);
+  const quarter = quarterName(period);
 
   return (
     <>
@@ -95,7 +95,7 @@ function Figures({ review: { period, quarterBefore, rows } }: { review: Review }
           <tr>
             <th scope="col">Metric</th>
             <th scope="col" className="number chosen">
-              {quarterName(period.firstDay)}
+              {quarterName(period)}
             </th>
             {quarterBefore && (
               <th scope="col" className="number">
@@ -143,7 +143,7 @@ function Months({ review: { period, months } }: { review: Review }) {
               <th scope="col">Metric</th>
               {monthsOf(period).map((month) => (
                 <th scope="col" className="number" key={month.firstDay}>
-                  {writeMonth(month, "long")}
+                  {monthName(month, "long")}
                 </th>
               ))}
             </tr>

@@ -32,7 +32,8 @@ export function parsePeriod(kind: string, text: string): Result {
 }
 
 /** Writes a period as an address does, such as `month/2026-10`. */
-export function periodAddress({ kind, firstDay }: Period): string {
+export function periodAddress(period: Period): string {
+  const { kind, firstDay } = period;
   switch (kind) {
     case "day":
     case "week":
@@ -40,7 +41,7 @@ export function periodAddress({ kind, firstDay }: Period): string {
     case "month":
       return `month/${firstDay.slice(0, 7)}`;
     case "quarter":
-      return `quarter/${quarterName(firstDay)}`;
+      return `quarter/${quarterName(period)}`;
   }
 }
 
@@ -63,6 +64,9 @@ export const moveQuarter = (quarter: Period, quarters: number): Period => ({
   kind: "quarter",
   firstDay: monthsLater(quarter.firstDay, quarters * 3),
 });
+
+/** The last quarter that ended, which is the one to review. */
+export const lastEndedQuarter = (now: Date) => moveQuarter(quarterOf(now), -1);
 
 export const monthsOf = (quarter: Period): Period[] =>
   [0, 1, 2].map((months) => ({ kind: "month", firstDay: monthsLater(quarter.firstDay, months) }));
@@ -97,13 +101,17 @@ function parseQuarter(text: string): Result {
   return found("quarter", dayOf(new Date(Date.UTC(2000 + year, firstMonth))));
 }
 
-/** The name of the quarter that starts on this day, such as FY27Q1. */
-export function quarterName(firstDay: string): string {
-  const date = startOf(firstDay);
+/** The name of a quarter, such as FY27Q1. */
+export function quarterName(quarter: Period): string {
+  const date = startOf(quarter.firstDay);
   date.setUTCMonth(date.getUTCMonth() + monthsFromOctoberToJanuary);
   const year = String(date.getUTCFullYear()).slice(2);
   return `FY${year}Q${String(date.getUTCMonth() / 3 + 1)}`;
 }
+
+/** The name of a month, such as October or Oct. */
+export const monthName = ({ firstDay }: Period, length: "long" | "short") =>
+  startOf(firstDay).toLocaleString("en", { month: length, timeZone: "UTC" });
 
 function startOfNext({ kind, firstDay }: Period): Date {
   const date = startOf(firstDay);

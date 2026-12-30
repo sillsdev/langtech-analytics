@@ -1,4 +1,4 @@
-import { daysOf, monthsOf, periodAddress, type Period } from "@/periods/period";
+import { daysOf, monthName, monthsOf, periodAddress, type Period } from "@/periods/period";
 import { metricDetails, type Figures, type Metric } from "./figures";
 
 /** What counts now for one period. */
@@ -30,12 +30,7 @@ export function quarterFigure(metric: Metric, quarter: Period, all: Sent[]): Qua
   const own = figures([quarter])[0];
   if (own) return { ...own, explanation: "Sent for the quarter" };
 
-  const months = monthsOf(quarter).map((month) => ({
-    name: monthName(month),
-    sent: figures([month]),
-    days: figures(daysOf(month)),
-    dayCount: daysOf(month).length,
-  }));
+  const months = monthsOf(quarter).map((month) => readMonth(figures, month));
   if (months.every(({ sent, days }) => sent.length + days.length === 0)) {
     return { explanation: "Not sent for the quarter, its months or its days" };
   }
@@ -52,29 +47,40 @@ export function quarterFigure(metric: Metric, quarter: Period, all: Sent[]): Qua
     };
   }
 
-  const missing = months.filter(
-    ({ sent, days, dayCount }) => sent.length === 0 && days.length < dayCount,
-  );
+  const missing = months.filter(({ parts }) => parts.length === 0);
   if (missing.length > 0) return { explanation: whatIsMissing(missing) };
 
-  const parts = months.map(({ sent, days }) => (sent.length > 0 ? sent : days));
-  const totals = parts.map((part) => sum(part.map(({ value }) => value)));
+  const parts = months.flatMap(({ parts }) => parts);
+  const totals = months.map(({ parts }) => sum(parts));
   return {
-    value: sum(totals),
-    source: [...new Set(parts.flat().map(({ source }) => source))].join(", "),
-    receivedOn: newest(parts.flat()),
+    value: sum(parts),
+    source: [...new Set(parts.map(({ source }) => source))].join(", "),
+    receivedOn: newest(parts),
     explanation: `Added up: ${totals.join(" + ")}`,
   };
 }
 
 /** The figure of a month: the one that was sent for it, or else the sum of all its days. */
 export function monthValue(metric: Metric, month: Period, all: Sent[]): number | undefined {
-  const figures = figuresOf(metric, all);
-  const own = figures([month])[0];
-  if (own) return own.value;
+  const { sent, parts } = readMonth(figuresOf(metric, all), month);
+  const counted = metricDetails[metric].addsUp ? parts : sent;
+  return counted.length > 0 ? sum(counted) : undefined;
+}
+
+/** What was sent for a month and for its days. */
+function readMonth(figures: ReturnType<typeof figuresOf>, month: Period) {
+  const sent = figures([month]);
   const days = figures(daysOf(month));
-  const isComplete = metricDetails[metric].addsUp && days.length === daysOf(month).length;
-  return isComplete ? sum(days.map(({ value }) => value)) : undefined;
+  const dayCount = daysOf(month).length;
+  const allDays = days.length === dayCount ? days : [];
+  return {
+    name: monthName(month, "long"),
+    sent,
+    days,
+    dayCount,
+    /** The figures that add up to the month. Empty when it is not complete. */
+    parts: sent.length > 0 ? sent : allDays,
+  };
 }
 
 /** Finds the figures for one metric in the periods asked for, and skips what was not sent. */
@@ -103,9 +109,6 @@ function whatIsMissing(months: { name: string; days: unknown[]; dayCount: number
   return sentences.join(". ");
 }
 
-const monthName = ({ firstDay }: Period) =>
-  new Date(firstDay).toLocaleString("en", { month: "long", timeZone: "UTC" });
-
 /** Days are written as 2027-01-04, so that the last one in the alphabet is also the newest. */
 const newest = (figures: { receivedOn: string }[]) =>
   figures
@@ -113,4 +116,5 @@ const newest = (figures: { receivedOn: string }[]) =>
     .toSorted()
     .at(-1) ?? "";
 
-const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+const sum = (figures: { value: number }[]) =>
+  figures.reduce((total, { value }) => total + value, 0);

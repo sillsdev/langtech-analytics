@@ -45,10 +45,12 @@ describe("who sees the figures of a product", () => {
     await send("maple", "quarter/FY27Q1", { languages: 12 });
   });
 
-  it("is someone with a role for it", async () => {
-    const member: Role[] = [{ role: "member", productId: maple }];
+  it.each(["owner", "member"] as const)("is the %s of it", async (role) => {
+    expect((await review([{ role, productId: maple }]))?.product.name).toBe("Maple");
+  });
 
-    expect((await review(member))?.product.name).toBe("Maple");
+  it.each(["administrator", "approver"] as const)("is an %s", async (role) => {
+    expect((await review([{ role }]))?.product.name).toBe("Maple");
   });
 
   it("is nobody else, and they can't tell a product they may not see from one that is not there", async () => {
