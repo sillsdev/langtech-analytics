@@ -12,8 +12,9 @@ beforeAll(async () => {
   address = `http://127.0.0.1:${String(port)}`;
   site = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
     stdio: "inherit",
-    // No test here gets as far as the database, so there is none at this address.
-    env: { ...process.env, NODE_ENV: "production", DATABASE_URL: "postgres://localhost:1/none" },
+    // No test here gets as far as the database, so there is none at this address. NODE_ENV is wrong on
+    // purpose: signing in as anyone must stay impossible.
+    env: { ...process.env, NODE_ENV: "development", DATABASE_URL: "postgres://localhost:1/none" },
   });
   await vi.waitFor(() => fetch(address), { timeout: 30_000, interval: 200 });
 }, 35_000);
@@ -23,14 +24,17 @@ afterAll(() => {
 });
 
 describe("the built site", () => {
-  it.each(["/", "/no-such-page"])("sends every security header for %s", async (path) => {
-    const response = await fetch(address + path);
+  it.each(["/", "/sign-in", "/no-such-page"])(
+    "sends every security header for %s",
+    async (path) => {
+      const response = await fetch(address + path);
 
-    for (const { key, value } of fixedSecurityHeaders) {
-      expect(response.headers.get(key), key).toBe(value);
-    }
-    expect(response.headers.has("X-Powered-By")).toBe(false);
-  });
+      for (const { key, value } of fixedSecurityHeaders) {
+        expect(response.headers.get(key), key).toBe(value);
+      }
+      expect(response.headers.has("X-Powered-By")).toBe(false);
+    },
+  );
 
   it("gives every script in the page the nonce from the policy", async () => {
     const response = await fetch(address);
@@ -51,6 +55,25 @@ describe("the built site", () => {
     const response = await fetch(address);
 
     expect(response.headers.get("Cache-Control")).toContain("no-store");
+  });
+});
+
+describe("signing in to the built site", () => {
+  it.each([{}, { Cookie: "development-person=ann@example.org" }])(
+    "is needed for the start page, with %j too",
+    async (headers) => {
+      const response = await fetch(address, { headers, redirect: "manual" });
+
+      expect(response.status).toBe(307);
+      expect(response.headers.get("Location")).toBe("/sign-in");
+    },
+  );
+
+  it("does not offer a choice of people", async () => {
+    const page = await (await fetch(`${address}/sign-in`)).text();
+
+    expect(page).toContain("Nobody can sign in yet");
+    expect(page).not.toContain("<button");
   });
 });
 

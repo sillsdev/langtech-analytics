@@ -3,11 +3,14 @@ import { transaction } from "@/database/database";
 import { writeLog } from "./log";
 import type { Role } from "./permissions";
 
-interface NewPerson {
-  /** Who does this, for the log. */
-  by: string;
+interface Person {
   email: string;
   name: string;
+}
+
+interface NewPerson extends Person {
+  /** Who does this, for the log. */
+  by: string;
 }
 
 /**
@@ -19,6 +22,22 @@ export async function addPerson(database: Pool, { by, email, name }: NewPerson) 
     await client.query("insert into people (email, name) values ($1, $2)", [email, name]);
     await writeLog(client, by, `added ${email}`);
   });
+}
+
+export async function listPeople(database: Pool): Promise<Person[]> {
+  const { rows } = await database.query<Person>("select email, name from people order by name, id");
+  return rows;
+}
+
+/** Someone we know, with the roles they have now. */
+export async function findPerson(
+  database: Pool,
+  email: string,
+): Promise<(Person & { roles: Role[] }) | undefined> {
+  const { rows } = await database.query<Person>("select email, name from people where email = $1", [
+    email,
+  ]);
+  return rows[0] && { ...rows[0], roles: await rolesOf(database, email) };
 }
 
 /** The roles that someone has now. Someone we don't know has none. */

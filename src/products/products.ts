@@ -8,6 +8,19 @@ export async function addProduct(database: Pool, product: { slug: string; name: 
   ]);
 }
 
+interface Product {
+  id: number;
+  slug: string;
+  name: string;
+}
+
+export async function listProducts(database: Pool): Promise<Product[]> {
+  const { rows } = await database.query<Product>(
+    "select id, slug, name from products order by name, id",
+  );
+  return rows;
+}
+
 /**
  * Makes a token that lets its holder send and read the figures of one product. It can't be shown
  * again.
