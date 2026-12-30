@@ -20,7 +20,8 @@ pnpm db:migrate
 pnpm dev
 ```
 
-`pnpm products` shows how to add a product and make a token for it.
+`pnpm products` shows how to add a product and make a token for it, and `pnpm people` how to make the
+first administrator.
 
 `pnpm check` runs formatting, linting, types, tests and the build. A pull request must pass it, and
 is also scanned for secrets, weak packages and unsafe code. The tests make their own databases in
@@ -34,6 +35,7 @@ the Postgres from Docker, and remove them again.
 | `src/figures/`                       | Sending, storing and reading figures                     |
 | `src/periods/`                       | The rules for days, weeks, months and quarters           |
 | `src/products/`                      | Products and their tokens                                |
+| `src/people/`                        | People, their roles and what each role may do            |
 | `src/database/`                      | The connection to the database, and running migrations   |
 | `migrations/`                        | The SQL that makes the tables                            |
 | `src/api/`                           | What all endpoints share                                 |

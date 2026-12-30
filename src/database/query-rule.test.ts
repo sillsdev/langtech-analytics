@@ -6,6 +6,8 @@ import { expect, it } from "vitest";
 
 // Without the rules that need types: loading all types can take longer than a test may.
 const eslint = new ESLint({ overrideConfig: tseslint.configs.disableTypeChecked });
+// The first run loads all rules, which takes seconds. Here, that doesn't count as time of a test.
+await eslint.lintText("", { filePath: "src/database/database.ts" });
 
 async function refused(call: string): Promise<boolean> {
   const code = `import type { Pool } from "pg";

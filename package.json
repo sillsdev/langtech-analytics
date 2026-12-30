@@ -14,6 +14,7 @@
     "start": "next start",
     "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
     "products": "tsx --env-file-if-exists=.env scripts/products.ts",
+    "people": "tsx --env-file-if-exists=.env scripts/people.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "next typegen && eslint --max-warnings 0 .",

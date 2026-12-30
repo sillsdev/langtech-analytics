@@ -412,7 +412,7 @@
           "status": {
             "type": "string",
             "enum": ["draft"],
-            "description": "Draft figures are visible to the product team and its director."
+            "description": "Draft figures are visible only to people with a role for them."
           },
           "metrics": {
             "$ref": "#/components/schemas/Metrics"

@@ -9,8 +9,8 @@ it.
 - **Period:** a day, a week from Monday to Sunday, a month, or an SIL fiscal quarter such as FY27Q1,
   which is October to December 2026.
 - **Figure:** one whole number, for one metric of one product in one period.
-- **Draft, owner approved, department approved:** who may see a figure: the product team and its
-  director, everyone inside SIL, or people outside SIL.
+- **Draft, owner approved, department approved:** who may see a figure: only people with a role
+  for it, everyone inside SIL, or people outside SIL. `src/people/permissions.ts` has the roles.
 
 ## Security comes first
 
