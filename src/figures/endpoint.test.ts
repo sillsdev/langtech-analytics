@@ -40,6 +40,13 @@ function get(path: string, options: Options = {}) {
   return getFigures(request("GET", null, options), address(path), database);
 }
 
+/** Withdraws the token that `put` and `get` send. */
+async function withdrawSentToken() {
+  const [listed] = await listTokens(database, "maple");
+  if (!listed) throw new Error("The token is not in the list.");
+  await withdrawToken(database, listed.id);
+}
+
 async function submissions(): Promise<number> {
   return (await database.query("select from submissions")).rowCount ?? 0;
 }
@@ -116,6 +123,16 @@ describe("sending a period again", () => {
     expect(rows).toEqual([{ value: "42" }, { value: "40" }]);
   });
 
+  it("remembers which token sent which figures", async () => {
+    await put(october, { metrics: { active_users: 42 } });
+    const next = await createToken(database, "maple");
+    await put(october, { metrics: { active_users: 40 } }, { authorization: `Bearer ${next}` });
+
+    const tokens = await listTokens(database, "maple");
+    const { rows } = await database.query("select token_id from submissions order by id");
+    expect(rows).toEqual(tokens.map(({ id }) => ({ token_id: id })));
+  });
+
   it("changes nothing when the figures are the same", async () => {
     await put(october, { metrics: { active_users: 42, new_projects: 3 } });
     const again = await put(october, { metrics: { new_projects: 3, active_users: 42 } });
@@ -159,11 +176,29 @@ describe("a refused token", () => {
   });
 
   it("gives 401 once it is withdrawn", async () => {
-    const [listed] = await listTokens(database, "maple");
-    if (!listed) throw new Error("The token is not in the list.");
-    await withdrawToken(database, listed.id);
+    await withdrawSentToken();
 
     expect((await put(october, body)).status).toBe(401);
+  });
+
+  it("gives 401 when it is withdrawn while the request is still arriving", async () => {
+    const source = {
+      async pull(controller: ReadableStreamDefaultController) {
+        await withdrawSentToken();
+        controller.enqueue(new TextEncoder().encode(JSON.stringify(body)));
+        controller.close();
+      },
+    };
+    // With 0, the body is only asked for when the endpoint reads it, after the first token check.
+    const slowBody = new ReadableStream(source, { highWaterMark: 0 });
+    const headers = { Authorization: `Bearer ${token}` };
+    const slow = { method: "PUT", headers, body: slowBody, duplex: "half" };
+    const request = new Request("https://analytics.example", slow);
+
+    const response = await putFigures(request, address(october), database, now);
+
+    expect(response.status).toBe(401);
+    expect(await submissions()).toBe(0);
   });
 
   it.each(["birch/month/2026-10", "no-such-product/month/2026-10"])(

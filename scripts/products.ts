@@ -5,7 +5,7 @@ const help = `Manage the products that send figures. Set DATABASE_URL first.
 
   pnpm products add <product> "<name>"    add a product, such as: add scriptureforge "Scripture Forge"
   pnpm products new-token <product>       make a token for it, shown only once
-  pnpm products tokens <product>          list its tokens
+  pnpm products tokens <product>          list its tokens and when they were last used
   pnpm products withdraw-token <id>       stop a token from working`;
 
 const [command, first, second] = process.argv.slice(2);
