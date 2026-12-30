@@ -33,7 +33,7 @@ describe("the built site", () => {
   it("gives every script in the page the nonce from the policy", async () => {
     const response = await fetch(address);
     const nonce = nonceOf(response);
-    const scripts = (await response.text()).match(/<script\b[^>]*>/g) ?? [];
+    const scripts = (await response.text()).match(/<script\b[^>]*>/gi) ?? [];
 
     expect(scripts.length).toBeGreaterThan(0);
     for (const script of scripts) expect(script).toContain(`nonce="${nonce}"`);
