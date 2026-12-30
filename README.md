@@ -17,8 +17,12 @@ pnpm install
 cp .env.example .env
 docker compose up --detach --wait
 pnpm db:migrate
+pnpm example-data
 pnpm dev
 ```
+
+Open http://localhost:3000 and choose which of the made-up people you want to be. That is only
+possible with `pnpm dev`; nobody can sign in to the built site yet.
 
 `pnpm products` shows how to add a product and make a token for it, and `pnpm people` how to make the
 first administrator.
@@ -29,22 +33,22 @@ the Postgres from Docker, and remove them again.
 
 ## Find your way
 
-| Where                                | What                                                     |
-| ------------------------------------ | -------------------------------------------------------- |
-| `src/app/`                           | Pages and endpoints                                      |
-| `src/figures/`                       | Sending, storing and reading figures                     |
-| `src/periods/`                       | The rules for days, weeks, months and quarters           |
-| `src/products/`                      | Products and their tokens                                |
-| `src/people/`                        | People, their roles and what each role may do            |
-| `src/database/`                      | The connection to the database, and running migrations   |
-| `migrations/`                        | The SQL that makes the tables                            |
-| `src/api/`                           | What all endpoints share                                 |
-| [`openapi.json`](openapi.json)       | The exact description of the API, for tools like Postman |
-| `src/security/`                      | Security headers                                         |
-| `tests/`                             | Tests that run against the built site                    |
-| [`SECURITY.md`](SECURITY.md)         | How we protect the system, and how to report a problem   |
-| [`docs/decisions/`](docs/decisions/) | Why the system is built this way                         |
-| [`AGENTS.md`](AGENTS.md)             | How we work, for people and AI tools                     |
+| Where                                | What                                                      |
+| ------------------------------------ | --------------------------------------------------------- |
+| `src/app/`                           | Pages and endpoints                                       |
+| `src/figures/`                       | Sending, storing and reading figures                      |
+| `src/periods/`                       | The rules for days, weeks, months and quarters            |
+| `src/products/`                      | Products and their tokens                                 |
+| `src/people/`                        | People, their roles, signing in and what each role may do |
+| `src/database/`                      | The connection to the database, and running migrations    |
+| `migrations/`                        | The SQL that makes the tables                             |
+| `src/api/`                           | What all endpoints share                                  |
+| [`openapi.json`](openapi.json)       | The exact description of the API, for tools like Postman  |
+| `src/security/`                      | Security headers                                          |
+| `tests/`                             | Tests that run against the built site                     |
+| [`SECURITY.md`](SECURITY.md)         | How we protect the system, and how to report a problem    |
+| [`docs/decisions/`](docs/decisions/) | Why the system is built this way                          |
+| [`AGENTS.md`](AGENTS.md)             | How we work, for people and AI tools                      |
 
 The requirements, the API specification and the threat model are kept outside the repository. Ask a
 maintainer if you need them.

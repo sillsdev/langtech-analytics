@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { testDatabase } from "@/database/testing";
 import { cleanLog } from "./log";
-import { addPerson, giveRole, rolesOf, takeRole } from "./people";
+import { addPerson, giveRole, listPeople, rolesOf, takeRole } from "./people";
 import type { Role } from "./permissions";
 
 const database = await testDatabase();
@@ -60,6 +60,15 @@ describe("a person", () => {
       "check constraint",
     );
   });
+});
+
+it("people are listed by name", async () => {
+  await addPerson(database, { by: admin, email: "zoe@example.org", name: "Aaron" });
+
+  expect(await listPeople(database)).toEqual([
+    { email: "zoe@example.org", name: "Aaron" },
+    { email: ann, name: "Ann" },
+  ]);
 });
 
 describe("roles", () => {
