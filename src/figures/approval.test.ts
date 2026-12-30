@@ -131,6 +131,32 @@ describe("approving a quarter", () => {
     expect((await review())?.approval.status).toBe("draft");
   });
 
+  it("never covers figures that arrived while the page was loading", async () => {
+    let languages = 12;
+    let arrived = true;
+    // Lets new figures arrive after the first query of the page, then after the second, and so on.
+    for (let moment = 1; arrived; moment++) {
+      arrived = false;
+      let queries = 0;
+      const query = async (text: string, values: unknown[]) => {
+        // eslint-disable-next-line no-restricted-syntax -- Only passes on the queries of the page.
+        const answer = await database.query(text, values);
+        if (++queries === moment) {
+          arrived = true;
+          await send("maple", "quarter/FY27Q1", { languages: ++languages });
+        }
+        return answer;
+      };
+      const busy = Object.assign(Object.create(database) as typeof database, { query });
+      const asked = { roles: approver, product: "maple", quarter: "FY27Q1", now };
+      const shown = await loadReview(busy, asked);
+
+      const value = shown?.rows.find(({ name }) => name === "Languages")?.figure.value;
+      if (value === languages) continue;
+      expect(await approve({ upTo: shown?.approval.newestId ?? 0 })).toBe("figures changed");
+    }
+  });
+
   it("changes nothing the second time", async () => {
     await approve();
 
