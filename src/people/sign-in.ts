@@ -7,7 +7,7 @@ const cookieName = "development-person";
 
 /**
  * Whether anyone may sign in as anyone, to try out the roles. Next.js fills this in when it builds the
- * site, always with false, so no setting of a running site can turn it on.
+ * site, so no setting of a running site can turn it on. `next.config.ts` refuses a build with true.
  */
 export const maySignInAsAnyone = () => process.env.NODE_ENV === "development";
 

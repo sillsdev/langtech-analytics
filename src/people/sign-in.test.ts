@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants";
 import { testDatabase } from "@/database/testing";
+import nextConfig from "../../next.config";
 import { addPerson, giveRole } from "./people";
 import { requirePerson, signInAs, signOut } from "./sign-in";
 
@@ -72,6 +74,15 @@ describe("everywhere else", () => {
 
     await expect(signInAs(database, "ann@example.org")).rejects.toMatchObject({ digest: notFound });
     expect(browser.size).toBe(0);
+  });
+
+  it("can't be built with this switched on, which a build for debugging would do", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    expect(() => nextConfig(PHASE_PRODUCTION_BUILD)).toThrow("sign in as anyone");
+    expect(() => nextConfig(PHASE_DEVELOPMENT_SERVER)).not.toThrow();
+
+    vi.stubEnv("NODE_ENV", "production");
+    expect(() => nextConfig(PHASE_PRODUCTION_BUILD)).not.toThrow();
   });
 
   it("does not believe a cookie from a development server", async () => {
