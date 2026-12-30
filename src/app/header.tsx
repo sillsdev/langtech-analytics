@@ -1,26 +1,40 @@
 import Link from "next/link";
 import { signOutAction } from "./sign-in/actions";
 
+const pages = { Review: "/", Metrics: "/metrics" };
+
+interface SignedIn {
+  /** Who is signed in. */
+  name: string;
+  current: keyof typeof pages;
+}
+
 /**
- * The bar at the top of every page. Without a name it is for a page that doesn't check who is signed
+ * The bar at the top of every page. Without a person it is for a page that doesn't check who is signed
  * in.
  */
-export function Header({ name }: { name?: string }) {
+export function Header({ signedIn }: { signedIn?: SignedIn }) {
   return (
     <header>
       {/* eslint-disable-next-line @next/next/no-img-element -- The image of Next.js adds an inline
           style, which our content security policy blocks. */}
       <img src="/sil-logo.svg" alt="SIL" width={84} height={50} />
       <span className="site-name">LangTech Analytics</span>
-      {name && (
+      {signedIn && (
         <>
           <nav aria-label="Main">
-            <Link href="/" aria-current="true">
-              Review
-            </Link>
+            {Object.entries(pages).map(([page, address]) => (
+              <Link
+                key={page}
+                href={address}
+                aria-current={page === signedIn.current ? "true" : undefined}
+              >
+                {page}
+              </Link>
+            ))}
           </nav>
           <form action={signOutAction}>
-            <span>{name}</span>
+            <span>{signedIn.name}</span>
             <button>Sign out</button>
           </form>
         </>
