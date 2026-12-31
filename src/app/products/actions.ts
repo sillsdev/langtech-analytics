@@ -4,7 +4,6 @@ import { refresh } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { readField } from "@/app/form";
 import { database } from "@/database/database";
-import { metrics } from "@/figures/figures";
 import { requirePerson } from "@/people/sign-in";
 import {
   addNewProduct,
@@ -48,11 +47,14 @@ export async function renameProductAction(form: FormData) {
 
 export async function changeSettingsAction(form: FormData) {
   const change = await readChange(form);
-  const changes = metrics.map((metric) => ({
-    metric,
-    from: readField(form, `${metric} before`),
-    to: readField(form, metric),
-  }));
+  const changes = form.getAll("metric").map((metric) => {
+    if (typeof metric !== "string") notFound();
+    return {
+      metric,
+      from: readField(form, `${metric} before`),
+      to: readField(form, `${metric} after`),
+    };
+  });
   const outcome = await changeSettings(database(), { ...change, changes });
   if (outcome === "refused") notFound();
   redirect(`/products/${change.product}${outcome === "saved" ? "" : "?again=settings"}`);

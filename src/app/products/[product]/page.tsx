@@ -96,15 +96,17 @@ const Settings = ({ found: { product, settings: chosen } }: { found: Loaded }) =
       <input type="hidden" name="product" value={product.slug} />
       <table className="settings">
         <tbody>
-          {chosen.map(({ metric, name, setting, isSentAnyway }) => (
+          {chosen.map(({ metric, name, isOwn, setting, isSentAnyway }) => (
             // The key shows what is stored now, also when someone else changed it.
             <tr key={`${metric} ${setting}`}>
               <th scope="row">
-                <label htmlFor={metric}>{name}</label>
+                <label htmlFor={metric}>{name}</label>{" "}
+                {isOwn && <span className="quiet">only this product</span>}
               </th>
               <td>
+                <input type="hidden" name="metric" value={metric} />
                 <input type="hidden" name={`${metric} before`} value={setting} />
-                <select id={metric} name={metric} defaultValue={setting}>
+                <select id={metric} name={`${metric} after`} defaultValue={setting}>
                   {settings.map((option) => (
                     <option key={option} value={option}>
                       {settingWords[option]}

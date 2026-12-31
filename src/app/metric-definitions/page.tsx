@@ -1,16 +1,23 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { database } from "@/database/database";
-import { metricDetails, monthlyAverage, quarterMetrics } from "@/figures/figures";
+import { isAverage, topics } from "@/figures/figures";
+import { loadDefinitions } from "@/figures/manage-metrics";
+import { mayManage } from "@/people/permissions";
 import { requirePerson } from "@/people/sign-in";
-import api from "../../../openapi.json";
+import { listVisibleProducts } from "@/products/products";
 import { Header } from "../header";
+import { addMetricAction } from "./actions";
+import { MetricForm } from "./metric-form";
 
 export const metadata: Metadata = { title: "Metric definitions" };
 
-const sent = api.components.schemas.Metrics.properties;
+const empty = { product: "", apiName: "", name: "", counts: "", about: "Product", addsUp: "yes" };
 
 export default async function MetricDefinitionsPage() {
   const { name, roles } = await requirePerson(database());
+  const metrics = await loadDefinitions(database(), roles);
+  const isManager = mayManage(roles);
 
   return (
     <>
@@ -25,6 +32,7 @@ export default async function MetricDefinitionsPage() {
             <thead>
               <tr>
                 <th scope="col">Metric</th>
+                <th scope="col">For</th>
                 <th scope="col" className="explanation">
                   What it counts
                 </th>
@@ -34,20 +42,23 @@ export default async function MetricDefinitionsPage() {
               </tr>
             </thead>
             <tbody>
-              {quarterMetrics.map((metric) => {
-                const { name, about, addsUp } = metricDetails[metric];
-                const isSent = metric !== monthlyAverage;
+              {metrics.map((metric) => {
+                const { id, apiName, name, product, counts, about, addsUp, addedAt } = metric;
+                const isSent = !isAverage(metric);
                 return (
-                  <tr key={metric}>
-                    <th scope="row">{name}</th>
-                    <td>
-                      {isSent
-                        ? sent[metric].description
-                        : "The average of active users in the three months of a quarter, rounded to a whole number. We work it out, so products don’t send it."}
-                    </td>
+                  <tr key={`${String(id)} ${apiName}`}>
+                    <th scope="row">
+                      {isManager && addedAt ? (
+                        <Link href={`/metric-definitions/${String(id)}`}>{name}</Link>
+                      ) : (
+                        name
+                      )}
+                    </th>
+                    <td className="short">{product?.name ?? "All products"}</td>
+                    <td>{counts}</td>
                     <td className="short">{about}</td>
                     <td className="short">{isSent ? (addsUp ? "Yes" : "No") : "–"}</td>
-                    <td className="short">{isSent ? <code>{metric}</code> : "–"}</td>
+                    <td className="short">{isSent ? <code>{apiName}</code> : "–"}</td>
                   </tr>
                 );
               })}
@@ -58,6 +69,25 @@ export default async function MetricDefinitionsPage() {
           When months don’t add up, the product has to send a figure for the quarter as well.
           Someone who is active in three months is still one user in the quarter.
         </p>
+        {isManager && (
+          <section className="panel">
+            <h2>Add a metric</h2>
+            <p>
+              Products can send it at once. It starts as desired: say on the page of a product when
+              it is required there.
+            </p>
+            <MetricForm
+              save={addMetricAction}
+              start={empty}
+              products={(await listVisibleProducts(database(), roles)).map(({ slug, name }) => ({
+                slug,
+                name,
+              }))}
+              topics={topics}
+              button="Add metric"
+            />
+          </section>
+        )}
       </main>
     </>
   );

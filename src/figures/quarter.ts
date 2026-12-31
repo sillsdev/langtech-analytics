@@ -1,12 +1,5 @@
 import { daysOf, monthName, monthsOf, periodAddress, type Period } from "@/periods/period";
-import {
-  metricDetails,
-  monthlyAverage,
-  quarterMetrics,
-  type Figures,
-  type Metric,
-  type QuarterMetric,
-} from "./figures";
+import { isAverage, withAverage, type Figures, type Metric } from "./figures";
 
 /** What counts now for one period. */
 export interface Sent {
@@ -31,10 +24,10 @@ interface QuarterFigure {
  * The figures of a quarter that differ: another value, a new figure, or one that is gone. This decides
  * whether an approval still counts, so the way in which we got a figure doesn't matter.
  */
-export const changedFigures = (quarter: Period, before: Sent[], after: Sent[]) =>
-  quarterMetrics
+export const changedFigures = (metrics: Metric[], quarter: Period, before: Sent[], after: Sent[]) =>
+  withAverage(metrics)
     .map((metric) => ({
-      name: metricDetails[metric].name,
+      name: metric.name,
       before: quarterFigure(metric, quarter, before).value,
       after: quarterFigure(metric, quarter, after).value,
     }))
@@ -45,9 +38,9 @@ export const changedFigures = (quarter: Period, before: Sent[], after: Sent[]) =
  * was not sent is the sum of its days. We only add up when nothing is missing, and never weeks, because
  * a week can fall in two months.
  */
-export function quarterFigure(metric: QuarterMetric, quarter: Period, all: Sent[]): QuarterFigure {
-  if (metric === monthlyAverage) return averageOfMonths(quarter, all);
-  const figures = figuresOf(metric, all);
+export function quarterFigure(metric: Metric, quarter: Period, all: Sent[]): QuarterFigure {
+  if (isAverage(metric)) return averageOfMonths(quarter, all);
+  const figures = figuresOf(metric.apiName, all);
   const own = figures([quarter])[0];
   if (own) return { ...own, explanation: "Sent for the quarter" };
 
@@ -56,7 +49,7 @@ export function quarterFigure(metric: QuarterMetric, quarter: Period, all: Sent[
     return { explanation: "Not sent for the quarter, its months or its days" };
   }
 
-  if (!metricDetails[metric].addsUp) {
+  if (!metric.addsUp) {
     const sent = months.flatMap(({ name, sent }) =>
       sent.map(({ value }) => `${name} ${String(value)}`),
     );
@@ -82,8 +75,8 @@ export function quarterFigure(metric: QuarterMetric, quarter: Period, all: Sent[
 
 /** The figure of a month: the one that was sent for it, or else the sum of its days when all are there. */
 export function monthFigure(metric: Metric, month: Period, all: Sent[]): number | undefined {
-  const { sent, parts } = readMonth(figuresOf(metric, all), month);
-  const counted = metricDetails[metric].addsUp ? parts : sent;
+  const { sent, parts } = readMonth(figuresOf(metric.apiName, all), month);
+  const counted = metric.addsUp ? parts : sent;
   return counted.length > 0 ? sum(counted) : undefined;
 }
 
@@ -125,12 +118,12 @@ function readMonth(figures: ReturnType<typeof figuresOf>, month: Period) {
  * Finds the figures for one metric in the periods asked for, and skips what was not sent. When a period
  * is there twice, the last one counts.
  */
-function figuresOf(metric: Metric, all: Sent[]) {
+function figuresOf(apiName: string, all: Sent[]) {
   const found = new Map(all.map((sent) => [periodAddress(sent.period), sent]));
   return (periods: Period[]) =>
     periods.flatMap((period) => {
       const sent = found.get(periodAddress(period));
-      const value = sent?.figures[metric];
+      const value = sent?.figures[apiName];
       return sent && value !== undefined
         ? [{ value, source: sent.source, receivedOn: sent.receivedOn }]
         : [];

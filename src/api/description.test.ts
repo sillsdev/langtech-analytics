@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { testDatabase } from "@/database/testing";
 import { getFigures, putFigures } from "@/figures/endpoint";
-import { metrics } from "@/figures/figures";
+import { listMetrics } from "@/figures/storage";
 import { parsePeriod } from "@/periods/period";
 import { addProduct, createToken } from "@/products/products";
 import api from "../../openapi.json";
@@ -56,8 +56,12 @@ it("describes every endpoint and nothing else", async () => {
   expect(Object.fromEntries(described)).toEqual(found);
 });
 
-it("names the metrics that the API accepts", () => {
-  expect(Object.keys(schemas.Metrics.properties)).toEqual([...metrics]);
+it("explains the metrics that every product can send in the same words as the site", async () => {
+  const described = Object.entries(schemas.Metrics.properties);
+
+  expect(described.map(([name, { description }]) => [name, description])).toEqual(
+    (await listMetrics(database, [])).map(({ apiName, counts }) => [apiName, counts]),
+  );
 });
 
 it("shows periods that the API accepts", () => {

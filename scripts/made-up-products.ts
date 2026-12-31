@@ -1,6 +1,7 @@
 import { database } from "@/database/database";
 import { approveAsDepartment, approveAsOwner } from "@/figures/approve";
 import type { Figures } from "@/figures/figures";
+import { addMetric } from "@/figures/manage-metrics";
 import { loadReview } from "@/figures/review";
 import { storeFigures } from "@/figures/store";
 import { giveRole } from "@/people/people";
@@ -35,6 +36,16 @@ export async function addMadeUpProducts() {
     await giveRole(database(), { by: "command line", email: `${name}@example.org`, role });
   }
 
+  await addMetric(database(), {
+    by: "adam@example.org",
+    product: "maple",
+    apiName: "books",
+    name: "Books",
+    counts: "Books that people published with the product.",
+    about: "Projects",
+    addsUp: "yes",
+  });
+
   const sendMaple = await senderFor("maple");
   const sendBirch = await senderFor("birch");
   const thisQuarter = quarterOf(new Date());
@@ -50,7 +61,7 @@ export async function addMadeUpProducts() {
   }
 
   // The last quarter of Maple shows every way in which we get a figure, or miss one.
-  await sendMaple(lastQuarter, { active_users: 480, languages: 102 });
+  await sendMaple(lastQuarter, { active_users: 480, languages: 102, books: 37 });
   const [first, second, third] = monthsOf(lastQuarter) as [Period, Period, Period];
   await sendMaple(first, {
     active_users: 231,
@@ -118,6 +129,7 @@ const earlierFigures = (index: number) => ({
   releases: 4,
   support_tickets: 21 - index,
   community_topics: 1200 + 40 * index,
+  books: 25 + 3 * index,
 });
 
 /** Someone's look at a quarter of Maple, for them to approve. */

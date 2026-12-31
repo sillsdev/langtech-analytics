@@ -3,12 +3,15 @@ import { transaction } from "@/database/database";
 import { moveQuarter, quarterOf, type Period } from "@/periods/period";
 import type { Sender } from "@/products/access";
 import { approvalStates } from "./approval";
-import { sameFigures, type Figures } from "./figures";
+import { sameFigures, unknownMetric, type Figures, type Metric } from "./figures";
 import { changedFigures } from "./quarter";
-import { currentFigures, figuresBetween } from "./storage";
+import { currentFigures, figuresBetween, listMetrics } from "./storage";
 
-/** Final: the figures would change a quarter that the department approved. */
-export type Stored = "stored" | "token withdrawn" | "final";
+/**
+ * Final: the figures would change a quarter that the department approved. A problem: the product has no
+ * such metric.
+ */
+export type Stored = "stored" | "token withdrawn" | "final" | { problem: string };
 
 /**
  * Stores what a product sent for a period. Earlier figures are kept, but no longer count. Unless the
@@ -21,6 +24,10 @@ export async function storeFigures(
   sent: Figures,
 ): Promise<Stored> {
   return transaction(database, async (client) => {
+    // A metric can't get another name while figures for it arrive. Many products can send at the same
+    // time. Before the lock on the product, in the same order as everywhere, or two could wait for
+    // each other.
+    await client.query("lock table metrics in row share mode");
     // One at a time per product, or two equal requests at the same moment would both be stored, and
     // figures could arrive while someone approves the quarter.
     await client.query("select from products where id = $1 for update", [productId]);
@@ -32,9 +39,13 @@ export async function storeFigures(
     );
     if (rowCount === 0) return "token withdrawn";
 
+    const metrics = await listMetrics(client, [productId]);
+    const problem = unknownMetric(sent, metrics);
+    if (problem !== undefined) return { problem };
+
     const current = await currentFigures(client, productId, period);
     if (current && sameFigures(current, sent)) return "stored";
-    if (await changesFinalQuarter(client, productId, period, sent)) return "final";
+    if (await changesFinalQuarter(client, metrics, productId, period, sent)) return "final";
 
     await client.query(
       `with submission as (
@@ -53,6 +64,7 @@ export async function storeFigures(
 
 async function changesFinalQuarter(
   client: PoolClient,
+  metrics: Metric[],
   productId: number,
   period: Period,
   figures: Figures,
@@ -65,5 +77,5 @@ async function changesFinalQuarter(
   const before = (await figuresBetween(client, [productId], quarter, until)).get(productId) ?? [];
   // The last one for a period counts, so this replaces what was sent for it before.
   const after = [...before, { period, figures, source: "", receivedOn: "" }];
-  return changedFigures(quarter, before, after).length > 0;
+  return changedFigures(metrics, quarter, before, after).length > 0;
 }

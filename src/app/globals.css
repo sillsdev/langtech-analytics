@@ -273,11 +273,19 @@ header form {
 }
 
 .menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu .options {
   position: absolute;
   right: 0;
   z-index: 1;
+  width: max-content;
   min-width: 100%;
-  max-height: 24rem;
+  max-width: 16rem;
+  max-height: 32rem;
   margin: 0.375rem 0 0;
   padding: 0.375rem;
   border: 1px solid var(--border);
@@ -287,7 +295,35 @@ header form {
   box-shadow:
     0 6px 24px rgb(24 36 46 / 14%),
     0 1px 3px rgb(24 36 46 / 10%);
-  list-style: none;
+}
+
+/* On a phone, a menu under a button on the left would start outside the screen. */
+@media (width < 40rem) {
+  .menu {
+    position: static;
+  }
+
+  .menu .options {
+    right: 1.5rem;
+    left: 1.5rem;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+  }
+}
+
+/* What stands above the metrics of one product, in a menu and in a table. */
+.heading {
+  padding: 0.75rem 0.625rem 0.25rem;
+  color: var(--text-quiet);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+tbody .heading {
+  padding: 0.6875rem 1rem;
+  background: var(--surface-quiet);
 }
 
 .menu a {
@@ -358,6 +394,8 @@ td .badge {
 
 .field {
   display: grid;
+  /* A choice with many words is not wider than the screen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.375rem;
   width: 100%;
   max-width: 40rem;
@@ -373,6 +411,11 @@ select {
   font: inherit;
 }
 
+.field input:read-only {
+  background: var(--surface-quiet);
+  color: var(--text-quiet);
+}
+
 /* A row for each metric, as wide as its words, so that a name stays close to its setting. */
 .settings {
   width: auto;
@@ -384,6 +427,14 @@ select {
 
 .settings :is(th, td) {
   padding: 0.25rem 1.5rem 0.25rem 0;
+}
+
+.settings th {
+  white-space: normal;
+}
+
+.settings td {
+  padding-right: 0;
 }
 
 .token {

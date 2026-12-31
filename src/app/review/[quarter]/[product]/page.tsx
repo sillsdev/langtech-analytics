@@ -3,11 +3,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { writeChange, writeDay, writeNumber, writeQuarter } from "@/app/format";
 import { Header } from "@/app/header";
+import { headingOf, metricOptions } from "@/app/metric-options";
 import { Menu } from "@/app/menu";
 import { Notice } from "@/app/notice";
 import { Status } from "@/app/status";
 import { database } from "@/database/database";
-import { sentMetric } from "@/figures/figures";
+import { sentName } from "@/figures/figures";
 import { loadReview, type Review } from "@/figures/review";
 import { requirePerson } from "@/people/sign-in";
 import { quarterName } from "@/periods/period";
@@ -30,7 +31,7 @@ export default async function ReviewPage({
   const chosen = charts.find(({ metric }) => metric === asked);
   const chart = chosen ?? charts[0];
   // An average has no months of its own, so this leads to the months that it comes from.
-  const ofMonths = chart && sentMetric(chart.metric);
+  const ofMonths = chart && sentName(chart.metric);
   const addressOf = (quarter: string, metric = chosen?.metric) =>
     `/review/${quarter}/${product.slug}${metric ? `?chart=${metric}` : ""}`;
 
@@ -86,10 +87,7 @@ export default async function ReviewPage({
         {chart && (
           <Chart
             chart={chart}
-            options={charts.map(({ name, metric }) => ({
-              name,
-              address: addressOf(quarter, metric),
-            }))}
+            menu={metricOptions(product.name, charts, (metric) => addressOf(quarter, metric))}
           />
         )}
       </main>
@@ -120,7 +118,10 @@ function Completeness({ review: { ended, missing } }: { review: Review }) {
   );
 }
 
-function Figures({ review: { period, quarterBefore, rows } }: { review: Review }) {
+function Figures({ review: { product, period, quarterBefore, rows } }: { review: Review }) {
+  const own = rows.filter(({ isOwn }) => isOwn);
+  const showRows = (some: typeof rows) =>
+    some.map((row) => <Row key={row.metric} row={row} quarterBefore={quarterBefore} />);
   return (
     <div className="table">
       <table>
@@ -142,33 +143,46 @@ function Figures({ review: { period, quarterBefore, rows } }: { review: Review }
             </th>
           </tr>
         </thead>
-        <tbody>
-          {rows.map(({ metric, name, before, figure, required, setting }) => (
-            <tr key={metric}>
-              <th scope="row">
-                {name}{" "}
-                {setting === "not applicable" && (
-                  <span className="badge unexpected">Not applicable</span>
-                )}
+        <tbody>{showRows(rows.filter(({ isOwn }) => !isOwn))}</tbody>
+        {own.length > 0 && (
+          <tbody>
+            <tr>
+              <th colSpan={quarterBefore ? 6 : 5} scope="rowgroup" className="heading">
+                {headingOf(product.name)}
               </th>
-              <td className="number chosen">
-                {figure.value !== undefined && <strong>{writeNumber(figure.value)}</strong>}
-                {figure.value === undefined && required && <span className="missing">Missing</span>}
-                {figure.value === undefined && setting === "desired" && "Not available yet"}
-              </td>
-              {quarterBefore && (
-                <td className="number quiet">{writeChange(figure.value, before)}</td>
-              )}
-              <td className="short">{figure.source}</td>
-              <td className="short quiet">{figure.receivedOn && writeDay(figure.receivedOn)}</td>
-              <td className="quiet">
-                {figure.explanation}
-                {setting === "not applicable" && ", but marked as not applicable to this product"}
-              </td>
             </tr>
-          ))}
-        </tbody>
+            {showRows(own)}
+          </tbody>
+        )}
       </table>
     </div>
+  );
+}
+
+interface Row {
+  row: Review["rows"][number];
+  quarterBefore: string | undefined;
+}
+
+function Row({ row: { name, before, figure, required, setting }, quarterBefore }: Row) {
+  return (
+    <tr>
+      <th scope="row">
+        {name}{" "}
+        {setting === "not applicable" && <span className="badge unexpected">Not applicable</span>}
+      </th>
+      <td className="number chosen">
+        {figure.value !== undefined && <strong>{writeNumber(figure.value)}</strong>}
+        {figure.value === undefined && required && <span className="missing">Missing</span>}
+        {figure.value === undefined && setting === "desired" && "Not available yet"}
+      </td>
+      {quarterBefore && <td className="number quiet">{writeChange(figure.value, before)}</td>}
+      <td className="short">{figure.source}</td>
+      <td className="short quiet">{figure.receivedOn && writeDay(figure.receivedOn)}</td>
+      <td className="quiet">
+        {figure.explanation}
+        {setting === "not applicable" && ", but marked as not applicable to this product"}
+      </td>
+    </tr>
   );
 }

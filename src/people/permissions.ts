@@ -34,5 +34,5 @@ export const mayReopen = (roles: Role[]) => roles.some(({ role }) => role === "a
 export const mayChangeSettings = (roles: Role[]) =>
   roles.some(({ role }) => role === "administrator" || role === "approver");
 
-/** Whether someone may manage roles, products and tokens. */
+/** Whether someone may manage roles, products, tokens and metrics. */
 export const mayManage = (roles: Role[]) => roles.some(({ role }) => role === "administrator");

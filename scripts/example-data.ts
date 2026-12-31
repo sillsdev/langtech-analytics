@@ -22,6 +22,8 @@ const privateData = existsSync(privateFile) ? readFileSync(privateFile, "utf8") 
 if (options.replace) {
   // Everything else belongs to a product or a person, so it goes too.
   await database().query("truncate products, people, log cascade");
+  // The ones that were there from the start stay, because a migration made them.
+  await database().query("delete from metrics where added_at is not null");
 } else if ((await listProducts(database())).length > 0) {
   throw new Error(
     "There are products already. To remove everything in this database first, run: pnpm example-data --replace",

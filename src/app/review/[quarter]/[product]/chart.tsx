@@ -1,6 +1,7 @@
 import { Bars } from "@/app/bars";
 import { writeNumber } from "@/app/format";
 import { Menu } from "@/app/menu";
+import type { metricOptions } from "@/app/metric-options";
 import type { Review } from "@/figures/review";
 import { quarterName } from "@/periods/period";
 
@@ -8,16 +9,18 @@ interface Props {
   /** The metric to show. */
   chart: Review["charts"][number];
   /** The metrics that have a chart, each with its address. */
-  options: { name: string; address: string }[];
+  menu: ReturnType<typeof metricOptions>;
 }
 
 /** A metric per quarter. The last one is the quarter that is open. */
-export function Chart({ chart: { name, quarters }, options }: Props) {
+export function Chart({ chart: { name, quarters }, menu }: Props) {
   return (
     <section className="panel">
       <div className="title">
         <h2>{name} per quarter</h2>
-        {options.length > 1 && <Menu label="Chart" chosen={name} options={options} />}
+        {menu.options.length + menu.more.options.length > 1 && (
+          <Menu label="Chart" chosen={name} {...menu} />
+        )}
       </div>
       <Bars
         label={`${name} per quarter: ${quarters.map(inWords).join(", ")}`}

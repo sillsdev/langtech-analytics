@@ -54,6 +54,7 @@ export async function putFigures(
     const quarter = quarterName(quarterOf(new Date(read.period.firstDay)));
     return problem(409, `This changes ${quarter}, which is final. Ask an approver to reopen it.`);
   }
+  if (typeof done === "object") return problem(422, done.problem);
   return showFigures(database, access.sender, address.product, read.period);
 }
 

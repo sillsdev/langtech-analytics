@@ -1,7 +1,32 @@
 import { describe, expect, it } from "vitest";
 import { daysOf, parsePeriod, periodAddress, type Period } from "@/periods/period";
-import type { Figures } from "./figures";
-import { changedFigures, quarterFigure, type Sent } from "./quarter";
+import { withAverage, type Figures, type Metric } from "./figures";
+import * as rules from "./quarter";
+import type { Sent } from "./quarter";
+
+const metric = (id: number, apiName: string, name: string, addsUp: boolean): Metric => ({
+  id,
+  productId: null,
+  apiName,
+  name,
+  counts: "",
+  about: "Users",
+  addsUp,
+  addedAt: null,
+});
+
+const metrics = [
+  metric(1, "active_users", "Active users", false),
+  metric(2, "new_projects", "New projects", true),
+  metric(3, "languages", "Languages", false),
+  metric(4, "releases", "Releases", true),
+];
+
+function quarterFigure(apiName: string, quarter: Period, all: Sent[]) {
+  const found = withAverage(metrics).find((metric) => metric.apiName === apiName);
+  if (!found) throw new Error(`There is no metric ${apiName}.`);
+  return rules.quarterFigure(found, quarter, all);
+}
 
 function period(address: string): Period {
   const [kind = "", text = ""] = address.split("/");
@@ -174,7 +199,9 @@ describe("the average of monthly active users", () => {
 describe("the figures of a quarter that changed", () => {
   const months = [october, november, december];
   const changed = (after: Sent[]) =>
-    changedFigures(quarter, months, after).map(({ name, before, after }) => [name, before, after]);
+    rules
+      .changedFigures(metrics, quarter, months, after)
+      .map(({ name, before, after }) => [name, before, after]);
 
   it("are the ones with another value, new ones and ones that are gone", () => {
     const after = [

@@ -1,14 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import { transaction } from "@/database/database";
-import {
-  isMetric,
-  isSetting,
-  metricDetails,
-  metrics,
-  type Metric,
-  type Setting,
-} from "@/figures/figures";
-import { figuresBetween, lastArrivals, metricSettings } from "@/figures/storage";
+import { isSetting, settingOf, type Metric, type Setting } from "@/figures/figures";
+import { figuresBetween, lastArrivals, listMetrics, metricSettings } from "@/figures/storage";
 import { isPlainLine, writeLog } from "@/people/log";
 import { listOwners, rolesOf } from "@/people/people";
 import { mayChangeSettings, mayManage, type Role } from "@/people/permissions";
@@ -52,15 +45,14 @@ export async function loadProduct(database: Pool, { roles, product: slug, now }:
   const product = await findProduct(database, slug);
   if (!product) return undefined;
 
-  const settingOf = await loadSettings(database, product.id);
+  const metrics = await loadSettings(database, product.id);
   const last = lastEndedQuarter(now);
   const [from, until] = [moveQuarter(last, -1), moveQuarter(last, 1)];
   const sent = (await figuresBetween(database, [product.id], from, until)).get(product.id) ?? [];
-  const settings = metrics.map((metric) => {
-    const setting = settingOf(metric);
+  const settings = metrics.map(({ metric: { apiName, name, productId }, setting }) => {
     const isSentAnyway =
-      setting === "not applicable" && sent.some(({ figures }) => figures[metric] !== undefined);
-    return { metric, name: metricDetails[metric].name, setting, isSentAnyway };
+      setting === "not applicable" && sent.some(({ figures }) => figures[apiName] !== undefined);
+    return { metric: apiName, name, isOwn: productId !== null, setting, isSentAnyway };
   });
   const tokens = mayManage(roles) ? await listTokens(database, product.id) : undefined;
   return { product, settings, tokens };
@@ -74,7 +66,7 @@ interface NewProduct {
   name: string;
 }
 
-/** Adds a product. Every metric is required until someone changes that. */
+/** Adds a product. */
 export function addNewProduct(database: Pool, { by, slug, name: typed }: NewProduct) {
   return transaction(database, async (client) => {
     if (!mayManage(await rolesOf(client, by))) return "refused";
@@ -153,53 +145,40 @@ interface SettingChange {
  * Changes which metrics a product has to send: all of these changes, or none when someone else changed
  * one of the settings to something else in the meantime.
  */
-export async function changeSettings(
-  database: Pool,
-  change: Change & { changes: SettingChange[] },
-) {
-  const changes: { metric: Metric; from: Setting; to: Setting }[] = [];
-  for (const { metric, from, to } of change.changes) {
-    if (!isMetric(metric) || !isSetting(from) || !isSetting(to)) return "refused";
-    if (from !== to) changes.push({ metric, from, to });
-  }
+export function changeSettings(database: Pool, change: Change & { changes: SettingChange[] }) {
   return changeProduct(database, change, mayChangeSettings, async (client, product) => {
-    const settingOf = await loadSettings(client, product.id);
-    // Someone else can have made the same change, and then there is nothing left to do.
-    const open = changes.filter(({ metric, to }) => settingOf(metric) !== to);
-    if (open.some(({ metric, from }) => settingOf(metric) !== from)) return "changed since";
+    const known = await loadSettings(client, product.id);
+    const open: { metric: Metric; from: Setting; to: Setting }[] = [];
+    for (const { metric: apiName, from, to } of change.changes) {
+      const found = known.find(({ metric }) => metric.apiName === apiName);
+      if (!found || !isSetting(from) || !isSetting(to)) return "refused";
+      // Someone else can have made the same change, and then there is nothing left to do.
+      if (from === to || found.setting === to) continue;
+      if (found.setting !== from) return "changed since";
+      open.push({ metric: found.metric, from, to });
+    }
 
     for (const { metric, from, to } of open) {
-      await storeSetting(client, product.id, metric, to);
-      const { name } = metricDetails[metric];
+      await client.query(
+        `insert into metric_settings (product_id, metric, setting) values ($1, $2, $3)
+        on conflict (product_id, metric) do update set setting = excluded.setting`,
+        [product.id, metric.apiName, to],
+      );
       await writeLog(
         client,
         change.by,
-        `changed ${name} of ${nameOf(product)} from ${from} to ${to}`,
+        `changed ${metric.name} of ${nameOf(product)} from ${from} to ${to}`,
       );
     }
     return "saved";
   });
 }
 
-/** Finds the setting of each metric of a product. Only the ones that are not required are stored. */
+/** The metrics that a product can send, each with its setting. */
 async function loadSettings(database: Pool | PoolClient, productId: number) {
-  const stored = (await metricSettings(database, [productId])).get(productId) ?? {};
-  return (metric: Metric): Setting => stored[metric] ?? "required";
-}
-
-async function storeSetting(client: PoolClient, productId: number, metric: Metric, to: Setting) {
-  if (to === "required") {
-    await client.query("delete from metric_settings where product_id = $1 and metric = $2", [
-      productId,
-      metric,
-    ]);
-    return;
-  }
-  await client.query(
-    `insert into metric_settings (product_id, metric, setting) values ($1, $2, $3)
-    on conflict (product_id, metric) do update set setting = excluded.setting`,
-    [productId, metric, to],
-  );
+  const chosen = (await metricSettings(database, [productId])).get(productId) ?? {};
+  const metrics = await listMetrics(database, [productId]);
+  return metrics.map((metric) => ({ metric, setting: settingOf(metric, chosen) }));
 }
 
 /** Changes a product while nothing else can, when this person may do so at that moment. */
@@ -212,6 +191,8 @@ function changeProduct<Result>(
   return transaction(database, async (client) => {
     // Before the product is looked up, or waiting would show someone that it exists.
     if (!mayChange(await rolesOf(client, by))) return "refused";
+    // A setting belongs to the name of a metric in the API, so that name can't change meanwhile.
+    await client.query("lock table metrics in row share mode");
     const { rows } = await client.query<Product>(
       "select id, slug, name from products where slug = $1 for update",
       [slug],

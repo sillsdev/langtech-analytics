@@ -78,6 +78,7 @@ describe("signing in to the built site", () => {
     "/dashboard",
     "/dashboard/maple",
     "/metric-definitions",
+    "/metric-definitions/11",
     "/products",
     "/products/maple",
   ])("is needed for %s", async (path) => {
