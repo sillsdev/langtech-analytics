@@ -78,7 +78,7 @@
         "operationId": "putFigures",
         "tags": ["Figures"],
         "summary": "Send the figures for a period",
-        "description": "Replaces all figures that the product sent for this period, so include every metric. Leave a metric out when you don't have it, and send 0 only when the count really is zero. Earlier figures are kept. Sending the same figures again changes nothing, so a retry is safe.",
+        "description": "Replaces all figures that the product sent for this period, so include every metric. Leave a metric out when you don't have it, and send 0 only when the count really is zero. Earlier figures are kept. Sending the same figures again changes nothing, so a retry is safe. Once the department has approved a quarter, figures that would change it are refused.",
         "requestBody": {
           "required": true,
           "description": "At most 16 KB.",
@@ -170,6 +170,19 @@
                 },
                 "example": {
                   "problem": "This token belongs to another product."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This would change a figure of a quarter that is final, because the department approved it. Nothing is stored. An approver can reopen the quarter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "This changes FY27Q1, which is final. Ask an approver to reopen it."
                 }
               }
             }
@@ -410,7 +423,7 @@
           "status": {
             "type": "string",
             "enum": ["draft", "owner_approved", "department_approved"],
-            "description": "Only for a quarter: how far its approval is, first by the owner of the product, then by the department. It is a draft again when one of its figures changes, totals that we add up from months or days included. Days, weeks and months have no status."
+            "description": "Only for a quarter: how far its approval is, first by the owner of the product, then by the department. When only the owner has approved it, it is a draft again when one of its figures changes, totals that we add up from months or days included. When the department has approved it, it is final, and only a draft again when an approver reopens it. Days, weeks and months have no status."
           },
           "metrics": {
             "$ref": "#/components/schemas/Metrics"

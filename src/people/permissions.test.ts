@@ -3,6 +3,7 @@ import {
   mayApproveAsOwner,
   mayApproveAsDepartment,
   mayManage,
+  mayReopen,
   maySeeFigures,
   type Role,
 } from "./permissions";
@@ -18,7 +19,7 @@ const administrator: Role[] = [{ role: "administrator" }];
 
 describe("what each role may do", () => {
   it.each([
-    // roles, sees figures, approves as owner, approves as department, manages
+    // roles, sees figures, approves as owner, approves as department and reopens, manages
     ["staff without a role", staff, false, false, false, false],
     ["a team member", member, true, false, false, false],
     ["an owner", owner, true, true, false, false],
@@ -28,6 +29,7 @@ describe("what each role may do", () => {
     expect(maySeeFigures(roles, maple)).toBe(figures);
     expect(mayApproveAsOwner(roles, maple)).toBe(asOwner);
     expect(mayApproveAsDepartment(roles)).toBe(asDepartment);
+    expect(mayReopen(roles)).toBe(asDepartment);
     expect(mayManage(roles)).toBe(manage);
   });
 

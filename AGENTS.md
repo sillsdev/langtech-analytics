@@ -14,6 +14,8 @@ it.
 - **Draft, owner approved, department approved:** how far the figures of a quarter are. Owner approved
   means that they are ready for the department to check. Only department approved figures may be shown to
   people without a role, which includes everyone outside SIL. Days, weeks and months have no status.
+- **Final:** a quarter that the department approved. Its figures can't change until an approver reopens
+  it.
 
 ## Security comes first
 

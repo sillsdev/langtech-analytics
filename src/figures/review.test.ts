@@ -6,7 +6,7 @@ import { parsePeriod, quarterName } from "@/periods/period";
 import { addProduct, checkToken, createToken, listProducts } from "@/products/products";
 import type { Figures } from "./figures";
 import { loadOverview, loadReview } from "./review";
-import { storeFigures } from "./storage";
+import { storeFigures } from "./store";
 
 const database = await testDatabase();
 const approver: Role[] = [{ role: "approver" }];

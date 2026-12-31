@@ -2,7 +2,7 @@ import { database } from "@/database/database";
 import { approveAsDepartment, approveAsOwner } from "@/figures/approve";
 import type { Figures } from "@/figures/figures";
 import { loadReview } from "@/figures/review";
-import { storeFigures } from "@/figures/storage";
+import { storeFigures } from "@/figures/store";
 import { giveRole } from "@/people/people";
 import type { Role } from "@/people/permissions";
 import {
