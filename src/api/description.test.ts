@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { testDatabase } from "@/database/testing";
-import { getFigures, putFigures } from "@/figures/endpoint";
+import { getFigures, patchFigures, putFigures } from "@/figures/endpoint";
 import { listMetrics } from "@/figures/storage";
 import { parsePeriod } from "@/periods/period";
 import { addProduct, createToken } from "@/products/products";
@@ -24,7 +24,7 @@ beforeAll(async () => {
 });
 
 function send(
-  method: "PUT" | "GET",
+  method: "PUT" | "PATCH" | "GET",
   change: Partial<typeof valid>,
   body?: string,
   bearer = token,
@@ -33,9 +33,9 @@ function send(
   const headers = { Authorization: `Bearer ${bearer}` };
   const request = new Request("https://analytics.example", { method, headers, body: body ?? null });
   const address = { ...valid, ...change };
-  return method === "PUT"
-    ? putFigures(request, address, database, now)
-    : getFigures(request, address, database);
+  if (method === "GET") return getFigures(request, address, database);
+  const sendFigures = method === "PUT" ? putFigures : patchFigures;
+  return sendFigures(request, address, database, now);
 }
 
 it("describes every endpoint and nothing else", async () => {
@@ -76,25 +76,40 @@ it("shows periods that the API accepts", () => {
 
 describe("every response in the description", () => {
   const good = JSON.stringify(example);
+  const added = JSON.stringify(figures.patch.requestBody.content["application/json"].example);
+  const changeFinalQuarter = async (method: "PUT" | "PATCH") => {
+    const quarter = { kind: "quarter", period: "FY27Q1" };
+    const later = new Date("2027-01-10T12:00:00Z");
+    await send("PUT", quarter, good, token, later);
+    await database.query(
+      `insert into approvals (submission_id, level)
+      select id, level from submissions, unnest(array['owner', 'department']) as level
+      where period_kind = 'quarter'
+      on conflict do nothing`,
+    );
+    return send(method, quarter, '{ "metrics": { "downloads": 1 } }', token, later);
+  };
   const causes = {
     put: {
       200: () => send("PUT", {}, good),
       400: () => send("PUT", { period: "2026-11" }, good),
       401: () => send("PUT", {}, good, "wrong"),
       403: () => send("PUT", { product: "fieldworks" }, good),
-      409: async () => {
-        const quarter = { kind: "quarter", period: "FY27Q1" };
-        const later = new Date("2027-01-10T12:00:00Z");
-        await send("PUT", quarter, good, token, later);
-        await database.query(
-          `insert into approvals (submission_id, level)
-          select id, level from submissions, unnest(array['owner', 'department']) as level
-          where period_kind = 'quarter'`,
-        );
-        return send("PUT", quarter, '{ "metrics": { "downloads": 1 } }', token, later);
-      },
+      409: () => changeFinalQuarter("PUT"),
       413: () => send("PUT", {}, " ".repeat(16 * 1024 + 1)),
       422: () => send("PUT", {}, '{ "metrics": { "downloads": -1 } }'),
+    },
+    patch: {
+      200: async () => {
+        await send("PUT", {}, good);
+        return send("PATCH", {}, added);
+      },
+      400: () => send("PATCH", { period: "2026-11" }, added),
+      401: () => send("PATCH", {}, added, "wrong"),
+      403: () => send("PATCH", { product: "fieldworks" }, added),
+      409: () => changeFinalQuarter("PATCH"),
+      413: () => send("PATCH", {}, " ".repeat(16 * 1024 + 1)),
+      422: () => send("PATCH", {}, '{ "metrics": { "downloads": -1 } }'),
     },
     get: {
       200: async () => {
@@ -108,7 +123,7 @@ describe("every response in the description", () => {
     },
   };
 
-  describe.each(["put", "get"] as const)("to %s", (method) => {
+  describe.each(["put", "patch", "get"] as const)("to %s", (method) => {
     // The default response is for errors on our side; responses.test.ts covers it.
     const responses = Object.entries(figures[method].responses).filter(
       ([status]) => status !== "default",
