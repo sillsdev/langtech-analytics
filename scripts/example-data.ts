@@ -1,146 +1,65 @@
+import { existsSync, readFileSync } from "node:fs";
+import { parseArgs } from "node:util";
+import { DatabaseError } from "pg";
 import { database } from "@/database/database";
 import { addPerson, giveRole } from "@/people/people";
-import type { Role } from "@/people/permissions";
-import type { Figures } from "@/figures/figures";
-import { approveAsDepartment, approveAsOwner } from "@/figures/approve";
-import { loadReview } from "@/figures/review";
-import { storeFigures } from "@/figures/storage";
-import {
-  daysOf,
-  hasEnded,
-  lastEndedQuarter,
-  monthsOf,
-  moveQuarter,
-  quarterName,
-  quarterOf,
-  type Period,
-} from "@/periods/period";
-import { addProduct, checkToken, createToken, listProducts } from "@/products/products";
+import { listProducts } from "@/products/products";
+import { addMadeUpProducts } from "./made-up-products";
 
-// Made-up people must never end up between real ones.
+const by = "command line";
+const privateFile = "private/example-data.sql";
+const { values: options } = parseArgs({ options: { replace: { type: "boolean" } } });
+
+// Made-up people must never end up between real ones, and --replace must never empty a real database.
 const { hostname, searchParams } = new URL(process.env.DATABASE_URL ?? "");
 // A "host" after the question mark would replace the one before it.
 if ((hostname !== "127.0.0.1" && hostname !== "localhost") || searchParams.has("host")) {
   throw new Error("Example data is only for a database on your own computer.");
 }
-if ((await listProducts(database())).length > 0) {
-  throw new Error("Example data is only for a database without products.");
+
+const privateData = existsSync(privateFile) ? readFileSync(privateFile, "utf8") : undefined;
+
+if (options.replace) {
+  // Everything else belongs to a product or a person, so it goes too.
+  await database().query("truncate products, people, log cascade");
+} else if ((await listProducts(database())).length > 0) {
+  throw new Error(
+    "There are products already. To remove everything in this database first, run: pnpm example-data --replace",
+  );
 }
 
-await addProduct(database(), { slug: "maple", name: "Maple" });
-await addProduct(database(), { slug: "birch", name: "Birch" });
-const maple = (await listProducts(database())).find(({ slug }) => slug === "maple");
-if (!maple) throw new Error("Maple was not added.");
-
-const people: { name: string; role?: Role }[] = [
-  { name: "Adam", role: { role: "administrator" } },
-  { name: "Petra", role: { role: "approver" } },
-  { name: "Owen", role: { role: "owner", productId: maple.id } },
-  { name: "Mia", role: { role: "member", productId: maple.id } },
-  { name: "Sam" },
-];
-for (const { name, role } of people) {
-  const email = `${name.toLowerCase()}@example.org`;
-  const by = "command line";
-  await addPerson(database(), { by, email, name: `${name}, ${role?.role ?? "no role"}` });
-  if (role) await giveRole(database(), { by, email, role });
+for (const name of [
+  "Adam, administrator",
+  "Petra, approver",
+  "Owen, owner",
+  "Mia, member",
+  "Sam, no role",
+]) {
+  const email = `${name.split(",")[0]?.toLowerCase() ?? ""}@example.org`;
+  await addPerson(database(), { by, email, name });
 }
 
-async function senderFor(slug: string) {
-  const token = await checkToken(database(), await createToken(database(), slug));
-  if (!token) throw new Error(`There is no token for ${slug}.`);
-  const sender = { productId: token.productId, tokenId: token.id };
-  return (period: Period, figures: Figures) => storeFigures(database(), sender, period, figures);
+if (privateData === undefined) {
+  await addMadeUpProducts();
+  console.log(`Loaded the made-up products Maple and Birch, because there is no ${privateFile}.`);
+} else {
+  await runPrivateFile(privateData);
+  // The file knows who works on which product. These roles are for all of them.
+  await giveRole(database(), { by, email: "adam@example.org", role: { role: "administrator" } });
+  await giveRole(database(), { by, email: "petra@example.org", role: { role: "approver" } });
+  console.log(`Loaded your private figures from ${privateFile}. Don't share them.`);
 }
 
-const sendMaple = await senderFor("maple");
-const sendBirch = await senderFor("birch");
-const thisQuarter = quarterOf(new Date());
-const lastQuarter = lastEndedQuarter(new Date());
-
-const earlierFigures = (index: number) => ({
-  active_users: 410 + 17 * index,
-  active_projects: 150 + 5 * index,
-  new_projects: 9 + index,
-  languages: 88 + 3 * index,
-  releases: 4,
-  support_tickets: 21 - index,
-  community_topics: 1200 + 40 * index,
-});
-for (const [index, quarters] of [-5, -4, -3, -2].entries()) {
-  const quarter = moveQuarter(thisQuarter, quarters);
-  await sendMaple(quarter, earlierFigures(index));
-  for (const [number, month] of monthsOf(quarter).entries()) {
-    await sendMaple(month, { active_users: 190 + 8 * index + 5 * number });
+async function runPrivateFile(sql: string) {
+  try {
+    // eslint-disable-next-line no-restricted-syntax -- The file is the query, on someone's own computer.
+    await database().query(sql);
+  } catch (error) {
+    // The error of the database can quote the file, so none of it is shown or passed on.
+    const { code, position } = error instanceof DatabaseError ? error : {};
+    const line = position && sql.slice(0, Number(position)).split("\n").length;
+    throw new Error(
+      `${privateFile} has a mistake${line ? ` in line ${String(line)}` : ""} (Postgres error ${code ?? "unknown"}). Correct it, and run: pnpm example-data --replace`,
+    );
   }
-  await sendBirch(quarter, { active_users: 60 + index, languages: 12, downloads: 340 });
 }
-
-// The last quarter of Maple shows every way in which we get a figure, or miss one.
-await sendMaple(lastQuarter, { active_users: 480, languages: 102 });
-const [first, second, third] = monthsOf(lastQuarter) as [Period, Period, Period];
-await sendMaple(first, {
-  active_users: 231,
-  active_projects: 98,
-  new_projects: 3,
-  releases: 0,
-  support_tickets: 6,
-});
-await sendMaple(second, {
-  active_users: 224,
-  active_projects: 104,
-  new_projects: 5,
-  releases: 0,
-  community_topics: 410,
-});
-await sendMaple(third, {
-  active_users: 240,
-  active_projects: 101,
-  new_projects: 4,
-  releases: 0,
-  support_tickets: 8,
-  community_topics: 395,
-});
-for (const day of daysOf(first)) await sendMaple(day, { community_topics: 14 });
-
-for (const month of monthsOf(thisQuarter).filter((month) => hasEnded(month, new Date()))) {
-  await sendMaple(month, {
-    active_users: 236,
-    active_projects: 99,
-    new_projects: 2,
-    releases: 1,
-    support_tickets: 5,
-  });
-}
-
-/** Someone's look at a quarter of Maple, for them to approve. */
-async function look(name: string, role: Role, quarter: Period) {
-  const asked = {
-    roles: [role],
-    product: "maple",
-    quarter: quarterName(quarter),
-    now: new Date(),
-  };
-  const upTo = (await loadReview(database(), asked))?.approval.newestId ?? 0;
-  return { ...asked, by: `${name}@example.org`, upTo };
-}
-
-const oldest = moveQuarter(lastQuarter, -3);
-const owner: Role = { role: "owner", productId: maple.id };
-for (const quarter of [oldest, moveQuarter(lastQuarter, -2), moveQuarter(lastQuarter, -1)]) {
-  const seen = await look("owen", owner, quarter);
-  await approveAsOwner(database(), { ...seen, acceptsMissing: true });
-}
-await approveAsDepartment(database(), await look("petra", { role: "approver" }, oldest));
-await sendMaple(moveQuarter(lastQuarter, -2), { ...earlierFigures(2), languages: 96 });
-
-await database().query(
-  `insert into metric_settings (product_id, metric, setting) values
-    ($1, 'downloads', 'not applicable'),
-    ($1, 'installs', 'not applicable'),
-    ($1, 'user_countries', 'desired')`,
-  [maple.id],
-);
-console.log(
-  "Added two products with figures, one person for each role, and one who has no access.",
-);

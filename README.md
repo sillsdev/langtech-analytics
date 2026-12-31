@@ -24,6 +24,10 @@ pnpm dev
 Open http://localhost:3000 and choose which of the made-up people you want to be. That is only
 possible with `pnpm dev`; nobody can sign in to the built site yet.
 
+`pnpm example-data` adds made-up products. If you have the SQL file with real figures, put it at
+`private/example-data.sql`, which Git ignores, and the command loads that instead. Add `--replace` to
+empty your database first.
+
 `pnpm products` shows how to add a product and make a token for it, and `pnpm people` how to make the
 first administrator.
 

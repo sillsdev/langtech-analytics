@@ -9,3 +9,6 @@ next-env.d.ts
 !.env.example
 *.pem
 *.key
+
+# Real figures, for "pnpm example-data" on your own computer.
+private/
