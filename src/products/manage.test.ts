@@ -318,9 +318,9 @@ describe("the settings of the metrics", () => {
     expect(await settingOf("downloads")).toBe("required");
     expect(await settingOf("languages")).toBe("desired");
     expect(await log()).toEqual([
-      "adam@example.org changed Downloads of Maple (maple) from required to not applicable",
-      "adam@example.org changed Languages of Maple (maple) from required to desired",
-      "adam@example.org changed Downloads of Maple (maple) from not applicable to required",
+      "adam@example.org changed the setting of the metric Downloads (downloads) of Maple (maple) from required to not applicable",
+      "adam@example.org changed the setting of the metric Languages (languages) of Maple (maple) from required to desired",
+      "adam@example.org changed the setting of the metric Downloads (downloads) of Maple (maple) from not applicable to required",
     ]);
   });
 

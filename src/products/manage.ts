@@ -178,7 +178,7 @@ export function changeSettings(database: Pool, change: Change & { changes: Setti
       await writeLog(
         client,
         change.by,
-        `changed ${metric.name} of ${nameInLog(product)} from ${from} to ${to}`,
+        `changed the setting of the metric ${metric.name} (${metric.apiName}) of ${nameInLog(product)} from ${from} to ${to}`,
       );
     }
     return "saved";
