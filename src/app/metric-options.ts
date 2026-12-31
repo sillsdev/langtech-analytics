@@ -1,8 +1,4 @@
-interface Metric {
-  metric: string;
-  name: string;
-  isOwn: boolean;
-}
+import type { ShownMetric } from "@/figures/figures";
 
 /** What stands above the metrics that only this product has. */
 export const headingOf = (product: string) => `Only for ${product}`;
@@ -10,7 +6,7 @@ export const headingOf = (product: string) => `Only for ${product}`;
 /** The metrics to choose from in a menu, with those of the product itself last. */
 export function metricOptions(
   product: string,
-  metrics: Metric[],
+  metrics: ShownMetric[],
   addressOf: (metric: string) => string,
 ) {
   const optionsOf = (own: boolean) =>

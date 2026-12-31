@@ -41,7 +41,7 @@ the Postgres from Docker, and remove them again.
 | Where                                | What                                                      |
 | ------------------------------------ | --------------------------------------------------------- |
 | `src/app/`                           | Pages and endpoints                                       |
-| `src/figures/`                       | Sending, storing, reading and approving figures           |
+| `src/figures/`                       | The metrics, and sending, storing and approving figures   |
 | `src/periods/`                       | The rules for days, weeks, months and quarters            |
 | `src/products/`                      | Products, their tokens and which metrics they send        |
 | `src/people/`                        | People, their roles, signing in and what each role may do |

@@ -1,7 +1,13 @@
 import type { Pool, PoolClient } from "pg";
 import { transaction } from "@/database/database";
-import { isSetting, settingOf, type Metric, type Setting } from "@/figures/figures";
-import { figuresBetween, lastArrivals, listMetrics, metricSettings } from "@/figures/storage";
+import { isSetting, settingOf, shownAs, type Metric, type Setting } from "@/figures/figures";
+import {
+  figuresBetween,
+  keepMetrics,
+  lastArrivals,
+  listMetrics,
+  metricSettings,
+} from "@/figures/storage";
 import { isPlainLine, writeLog } from "@/people/log";
 import { listOwners, rolesOf } from "@/people/people";
 import { mayChangeSettings, mayManage, type Role } from "@/people/permissions";
@@ -11,6 +17,7 @@ import {
   findProduct,
   listProducts,
   listTokens,
+  nameInLog,
   withdrawToken,
   type Product,
 } from "./products";
@@ -49,10 +56,11 @@ export async function loadProduct(database: Pool, { roles, product: slug, now }:
   const last = lastEndedQuarter(now);
   const [from, until] = [moveQuarter(last, -1), moveQuarter(last, 1)];
   const sent = (await figuresBetween(database, [product.id], from, until)).get(product.id) ?? [];
-  const settings = metrics.map(({ metric: { apiName, name, productId }, setting }) => {
+  const settings = metrics.map(({ metric, setting }) => {
     const isSentAnyway =
-      setting === "not applicable" && sent.some(({ figures }) => figures[apiName] !== undefined);
-    return { metric: apiName, name, isOwn: productId !== null, setting, isSentAnyway };
+      setting === "not applicable" &&
+      sent.some(({ figures }) => figures[metric.apiName] !== undefined);
+    return { ...shownAs(metric), setting, isSentAnyway };
   });
   const tokens = mayManage(roles) ? await listTokens(database, product.id) : undefined;
   return { product, settings, tokens };
@@ -82,7 +90,7 @@ export function addNewProduct(database: Pool, { by, slug, name: typed }: NewProd
       const sameSlug = await client.query("select from products where slug = $1", [slug]);
       return sameSlug.rowCount === 0 ? "name taken" : "address taken";
     }
-    await writeLog(client, by, `added the product ${nameOf({ name, slug })}`);
+    await writeLog(client, by, `added the product ${nameInLog({ name, slug })}`);
     return "added";
   });
 }
@@ -118,7 +126,7 @@ export function renameProduct(database: Pool, change: Change & { name: string })
 export const makeToken = (database: Pool, change: Change) =>
   changeProduct(database, change, mayManage, async (client, product) => {
     const made = await createToken(client, product.slug);
-    await writeLog(client, change.by, `made token ${String(made.id)} for ${nameOf(product)}`);
+    await writeLog(client, change.by, `made token ${String(made.id)} for ${nameInLog(product)}`);
     return made;
   });
 
@@ -130,7 +138,7 @@ export const stopToken = (database: Pool, change: Change & { id: number }) =>
     if (!tokens.some((token) => token.id === id && !token.withdrawn_at)) return "not in use";
 
     await withdrawToken(client, id);
-    await writeLog(client, by, `withdrew token ${String(id)} of ${nameOf(product)}`);
+    await writeLog(client, by, `withdrew token ${String(id)} of ${nameInLog(product)}`);
     return "withdrawn";
   });
 
@@ -148,6 +156,9 @@ interface SettingChange {
 export function changeSettings(database: Pool, change: Change & { changes: SettingChange[] }) {
   return changeProduct(database, change, mayChangeSettings, async (client, product) => {
     const known = await loadSettings(client, product.id);
+    if (new Set(change.changes.map(({ metric }) => metric)).size < change.changes.length) {
+      return "refused";
+    }
     const open: { metric: Metric; from: Setting; to: Setting }[] = [];
     for (const { metric: apiName, from, to } of change.changes) {
       const found = known.find(({ metric }) => metric.apiName === apiName);
@@ -167,7 +178,7 @@ export function changeSettings(database: Pool, change: Change & { changes: Setti
       await writeLog(
         client,
         change.by,
-        `changed ${metric.name} of ${nameOf(product)} from ${from} to ${to}`,
+        `changed ${metric.name} of ${nameInLog(product)} from ${from} to ${to}`,
       );
     }
     return "saved";
@@ -191,8 +202,7 @@ function changeProduct<Result>(
   return transaction(database, async (client) => {
     // Before the product is looked up, or waiting would show someone that it exists.
     if (!mayChange(await rolesOf(client, by))) return "refused";
-    // A setting belongs to the name of a metric in the API, so that name can't change meanwhile.
-    await client.query("lock table metrics in row share mode");
+    await keepMetrics(client);
     const { rows } = await client.query<Product>(
       "select id, slug, name from products where slug = $1 for update",
       [slug],
@@ -206,5 +216,3 @@ function changeProduct<Result>(
 const isSlug = (text: string) => text.length <= 50 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(text);
 
 const isName = (text: string) => isPlainLine(text, 100);
-
-const nameOf = ({ name, slug }: Omit<Product, "id">) => `${name} (${slug})`;

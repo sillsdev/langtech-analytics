@@ -4,7 +4,7 @@ import type { Role } from "@/people/permissions";
 import { monthsOf, moveQuarter, quarterOf, type Period } from "@/periods/period";
 import { listVisibleProducts } from "@/products/products";
 import { approvalStates, type Status } from "./approval";
-import { isAverage, monthlyAverage, settingOf, withAverage, type Metric } from "./figures";
+import { isAverage, monthlyAverage, settingOf, shownAs, withAverage } from "./figures";
 import { monthFigure, quarterFigure } from "./quarter";
 import { figuresBetween, listMetrics, metricSettings } from "./storage";
 
@@ -109,13 +109,6 @@ export async function loadDashboard(
       .map(({ metric }) => shownAs(metric)),
   };
 }
-
-const shownAs = ({ apiName, name, productId }: Metric) => ({
-  metric: apiName,
-  name,
-  /** Whether only this product has it. */
-  isOwn: productId !== null,
-});
 
 export type Dashboard = NonNullable<Awaited<ReturnType<typeof loadDashboard>>>;
 

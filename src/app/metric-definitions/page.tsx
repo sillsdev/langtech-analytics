@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { database } from "@/database/database";
-import { isAverage, topics } from "@/figures/figures";
+import { isAverage } from "@/figures/figures";
 import { loadDefinitions } from "@/figures/manage-metrics";
 import { mayManage } from "@/people/permissions";
 import { requirePerson } from "@/people/sign-in";
@@ -46,7 +46,8 @@ export default async function MetricDefinitionsPage() {
                 const { id, apiName, name, product, counts, about, addsUp, addedAt } = metric;
                 const isSent = !isAverage(metric);
                 return (
-                  <tr key={`${String(id)} ${apiName}`}>
+                  // Without the id: a key is in the page, and gaps would show that there are others.
+                  <tr key={`${product?.slug ?? ""} ${apiName}`}>
                     <th scope="row">
                       {isManager && addedAt ? (
                         <Link href={`/metric-definitions/${String(id)}`}>{name}</Link>
@@ -83,7 +84,6 @@ export default async function MetricDefinitionsPage() {
                 slug,
                 name,
               }))}
-              topics={topics}
               button="Add metric"
             />
           </section>

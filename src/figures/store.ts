@@ -5,7 +5,7 @@ import type { Sender } from "@/products/access";
 import { approvalStates } from "./approval";
 import { sameFigures, unknownMetric, type Figures, type Metric } from "./figures";
 import { changedFigures } from "./quarter";
-import { currentFigures, figuresBetween, listMetrics } from "./storage";
+import { currentFigures, figuresBetween, keepMetrics, listMetrics } from "./storage";
 
 /**
  * Final: the figures would change a quarter that the department approved. A problem: the product has no
@@ -24,10 +24,7 @@ export async function storeFigures(
   sent: Figures,
 ): Promise<Stored> {
   return transaction(database, async (client) => {
-    // A metric can't get another name while figures for it arrive. Many products can send at the same
-    // time. Before the lock on the product, in the same order as everywhere, or two could wait for
-    // each other.
-    await client.query("lock table metrics in row share mode");
+    await keepMetrics(client);
     // One at a time per product, or two equal requests at the same moment would both be stored, and
     // figures could arrive while someone approves the quarter.
     await client.query("select from products where id = $1 for update", [productId]);

@@ -3,8 +3,8 @@ import { transaction } from "@/database/database";
 import { isPlainLine, writeLog } from "@/people/log";
 import { rolesOf } from "@/people/people";
 import { mayManage, type Role } from "@/people/permissions";
-import { findProduct, listVisibleProducts, type Product } from "@/products/products";
-import { topics, withAverage, type Metric, type Topic } from "./figures";
+import { findProduct, listVisibleProducts, nameInLog, type Product } from "@/products/products";
+import { topics, withAverage, type Metric } from "./figures";
 import { listMetrics } from "./storage";
 
 /** What each metric means that someone with these roles may see, with its product if it has one. */
@@ -40,13 +40,7 @@ export interface Typed {
   addsUp: string;
 }
 
-interface Texts {
-  apiName: string;
-  name: string;
-  counts: string;
-  about: Topic;
-  addsUp: boolean;
-}
+type Texts = Pick<Metric, "apiName" | "name" | "counts" | "about" | "addsUp">;
 
 /** Adds a metric that products can send from now on. */
 export function addMetric(
@@ -69,11 +63,10 @@ export function addMetric(
       values ($1, $2, $3, $4, $5, $6)`,
       [productId, apiName, name, counts, about, addsUp],
     );
-    const scope = product ? `of ${nameOf(product)}` : "for all products";
     await writeLog(
       client,
       by,
-      `added the metric ${name} (${apiName}) ${scope}: “${counts}”, about ${about}, months add up: ${yesOrNo(addsUp)}`,
+      `added the metric ${name} (${apiName}) ${scopeOf(product)}: “${counts}”, about ${about}, months add up: ${yesOrNo(addsUp)}`,
     );
     return "saved";
   });
@@ -114,7 +107,6 @@ async function logChanges(client: PoolClient, by: string, metric: Metric, to: Te
   const product = (
     await client.query<Product>("select slug, name from products where id = $1", [metric.productId])
   ).rows[0];
-  const scope = product ? `of ${nameOf(product)}` : "for all products";
   const changes = [
     ["the name in the API", metric.apiName, to.apiName],
     ["the name", metric.name, to.name],
@@ -124,7 +116,7 @@ async function logChanges(client: PoolClient, by: string, metric: Metric, to: Te
   ] as const;
   for (const [what, before, after] of changes) {
     if (before === after) continue;
-    const action = `changed ${what} of the metric ${metric.name} (${metric.apiName}) ${scope} from “${before}” to “${after}”`;
+    const action = `changed ${what} of the metric ${metric.name} (${metric.apiName}) ${scopeOf(product)} from “${before}” to “${after}”`;
     await writeLog(client, by, action);
   }
 }
@@ -195,4 +187,5 @@ async function hasFigures(database: Pool | PoolClient, { apiName, productId }: M
 
 const yesOrNo = (value: boolean) => (value ? "yes" : "no");
 
-const nameOf = ({ name, slug }: { name: string; slug: string }) => `${name} (${slug})`;
+const scopeOf = (product: Omit<Product, "id"> | undefined) =>
+  product ? `of ${nameInLog(product)}` : "for all products";

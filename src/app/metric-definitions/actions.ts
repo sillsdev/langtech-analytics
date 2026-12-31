@@ -9,7 +9,7 @@ import { requirePerson } from "@/people/sign-in";
 /** What was typed and why it was not saved, so that nobody has to type it again. */
 export interface Refused {
   problem: string;
-  typed: Typed & { product: string };
+  typed: Typed & { product?: string };
 }
 
 const problems = {
@@ -25,19 +25,18 @@ const problems = {
 
 export async function addMetricAction(_: Refused | undefined, form: FormData): Promise<Refused> {
   const { email: by } = await requirePerson(database());
-  const typed = readTyped(form);
+  const typed = { product: readField(form, "product"), ...readTyped(form) };
   return showResult(await addMetric(database(), { by, ...typed }), typed);
 }
 
 export async function changeMetricAction(_: Refused | undefined, form: FormData): Promise<Refused> {
   const { email: by } = await requirePerson(database());
-  const { product, ...typed } = readTyped(form);
+  const typed = readTyped(form);
   const id = Number(readField(form, "id"));
-  return showResult(await changeMetric(database(), { by, id, ...typed }), { product, ...typed });
+  return showResult(await changeMetric(database(), { by, id, ...typed }), typed);
 }
 
-const readTyped = (form: FormData) => ({
-  product: readField(form, "product"),
+const readTyped = (form: FormData): Typed => ({
   apiName: readField(form, "apiName"),
   name: readField(form, "name"),
   counts: readField(form, "counts"),

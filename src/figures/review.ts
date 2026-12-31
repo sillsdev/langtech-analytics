@@ -18,7 +18,7 @@ import {
 } from "@/periods/period";
 import { listVisibleProducts } from "@/products/products";
 import { approvalStates, isLate, reviewUntil, type Status } from "./approval";
-import { isAverage, settingIn, withAverage, type Metric } from "./figures";
+import { isAverage, monthlyAverage, settingIn, shownAs, withAverage, type Metric } from "./figures";
 import { quarterFigure, type Sent } from "./quarter";
 import { figuresBetween, firstDays, listMetrics, metricSettings } from "./storage";
 
@@ -106,9 +106,7 @@ export async function loadReview(
     // Nobody waits for an average, so it is only ever "not applicable".
     const setting = isAverage(metric) && set !== "not applicable" ? undefined : set;
     return {
-      metric: metric.apiName,
-      name: metric.name,
-      isOwn: metric.productId !== null,
+      ...shownAs(metric),
       setting,
       required: setting === "required",
       before: quarterFigure(metric, before, sent).value,
@@ -140,15 +138,14 @@ export async function loadReview(
     missing: rows
       .filter(({ required, figure }) => required && figure.value === undefined)
       .map(({ name }) => name),
-    notApplicable: metrics
-      .filter((metric) => !isAverage(metric))
-      .filter(({ apiName }) => rows.some((row) => row.metric === apiName && isLeftOut(row)))
-      .map(({ apiName, name }) => ({
+    notApplicable: rows
+      .filter((row) => row.metric !== monthlyAverage && isLeftOut(row))
+      .map(({ metric, name }) => ({
         name,
         /** Whether figures for a part of the quarter were sent, although nobody expects them. */
         wasSent: sent.some(
           ({ period: { firstDay }, figures }) =>
-            firstDay >= period.firstDay && figures[apiName] !== undefined,
+            firstDay >= period.firstDay && figures[metric] !== undefined,
         ),
       })),
     charts: chartsOf(
@@ -168,9 +165,7 @@ export type Review = NonNullable<Awaited<ReturnType<typeof loadReview>>>;
 function chartsOf(applicable: Metric[], quarters: Period[], sent: Sent[]) {
   const charts = applicable
     .map((metric) => ({
-      metric: metric.apiName,
-      name: metric.name,
-      isOwn: metric.productId !== null,
+      ...shownAs(metric),
       quarters: quarters.map((quarter) => ({
         quarter,
         value: quarterFigure(metric, quarter, sent).value,

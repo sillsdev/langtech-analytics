@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, type ReactNode } from "react";
+import { topics } from "@/figures/figures";
 import type { Refused } from "./actions";
 
 interface MetricForm {
@@ -11,14 +12,13 @@ interface MetricForm {
   products?: { slug: string; name: string }[];
   /** Whether figures came in, so that products must go on sending it in the same way. */
   isFixed?: boolean;
-  topics: readonly string[];
   button: string;
   children?: ReactNode;
 }
 
 /** The fields of a new metric, or of one that we have. */
 export function MetricForm(props: MetricForm) {
-  const { save, start, products, isFixed = false, topics, button, children } = props;
+  const { save, start, products, isFixed = false, button, children } = props;
   const [refused, action, isBusy] = useActionState(save, undefined);
   const typed = refused?.typed ?? start;
 
@@ -30,7 +30,7 @@ export function MetricForm(props: MetricForm) {
           The metric was not saved. {refused.problem}
         </p>
       )}
-      {products ? (
+      {products && (
         <label className="field">
           For
           <select key={typed.product} name="product" defaultValue={typed.product}>
@@ -43,8 +43,6 @@ export function MetricForm(props: MetricForm) {
           </select>
           <span className="quiet">This can’t change later.</span>
         </label>
-      ) : (
-        <input type="hidden" name="product" value={typed.product} />
       )}
       <label className="field">
         Name

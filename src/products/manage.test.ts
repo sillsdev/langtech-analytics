@@ -324,6 +324,15 @@ describe("the settings of the metrics", () => {
     ]);
   });
 
+  it("change once per metric in a request, so that one request can't fill the log", async () => {
+    const change = { metric: "downloads", from: "required", to: "desired" };
+
+    const changes = [change, change];
+    expect(await changeSettings(database, { by, product, changes })).toBe("refused");
+    expect(await settingOf("downloads")).toBe("required");
+    expect(await log()).toEqual([]);
+  });
+
   it("are for one product", async () => {
     await set("downloads", "required", "desired");
 

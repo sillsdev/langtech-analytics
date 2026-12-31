@@ -23,6 +23,21 @@ export interface Metric {
   addedAt: Date | null;
 }
 
+/** A metric as pages about one product use it. */
+export interface ShownMetric {
+  /** Its name in the API. */
+  metric: string;
+  name: string;
+  /** Whether only this product has it. */
+  isOwn: boolean;
+}
+
+export const shownAs = ({ apiName, name, productId }: Metric): ShownMetric => ({
+  metric: apiName,
+  name,
+  isOwn: productId !== null,
+});
+
 /** Worked out from the three months, so a product can't send it. */
 export const monthlyAverage = "average_monthly_active_users";
 
@@ -68,8 +83,8 @@ export const settingOf = ({ apiName, addedAt }: Metric, chosen: Settings): Setti
   chosen[sentName(apiName)] ?? (addedAt ? "desired" : "required");
 
 /**
- * The same for one quarter. Nobody could send a metric for a quarter that ended before it was added, so
- * it is not required there.
+ * The same for one quarter. Nobody knew of a metric in a quarter that ended before it was added, so it is
+ * not required there.
  */
 export function settingIn(quarter: Period, metric: Metric, chosen: Settings): Setting {
   const setting = settingOf(metric, chosen);

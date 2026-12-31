@@ -22,6 +22,15 @@ export async function listMetrics(
   return rows;
 }
 
+/**
+ * Keeps the metrics as they are until this transaction ends, because figures and settings point to a
+ * metric by its name in the API. Others can do the same at that time. Call it before locking a product,
+ * or two transactions could wait for each other.
+ */
+export async function keepMetrics(client: PoolClient) {
+  await client.query("lock table metrics in row share mode");
+}
+
 /** The figures that count now, or undefined when the product sent nothing for the period. */
 export async function currentFigures(
   database: Pool | PoolClient,

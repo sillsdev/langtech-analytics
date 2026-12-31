@@ -29,9 +29,9 @@ beforeEach(async () => {
     await addProduct(database, { slug, name });
     tokens.set(slug, (await createToken(database, slug)).token);
   }
-  const idOf = (await listProducts(database)).map(({ slug, id }) => [slug, id] as const);
-  maple = new Map(idOf).get("maple") ?? 0;
-  birch = new Map(idOf).get("birch") ?? 0;
+  const ids = new Map((await listProducts(database)).map(({ slug, id }) => [slug, id]));
+  maple = ids.get("maple") ?? 0;
+  birch = ids.get("birch") ?? 0;
   await addPerson(database, { by: "test", email: by, name: "Adam" });
   await giveRole(database, { by: "test", email: by, role: administrator });
   await database.query("truncate log");
@@ -100,6 +100,15 @@ const approve = (level: "owner" | "department") =>
     [level],
   );
 
+/** Until something can't go on, because someone else holds a lock. */
+const someoneWaits = () =>
+  vi.waitFor(async () => {
+    const { rowCount } = await database.query(
+      "select from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
+    );
+    expect(rowCount).toBe(1);
+  });
+
 describe("who may do what", () => {
   it.each<[string, (id: number) => Role[], boolean]>([
     ["an administrator", () => [administrator], true],
@@ -125,18 +134,29 @@ describe("who may do what", () => {
     await holder.query("begin; lock table metrics in row share mode");
 
     const outcome = add();
-    await vi.waitFor(async () => {
-      const { rowCount } = await database.query(
-        "select from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'",
-      );
-      expect(rowCount).toBe(1);
-    });
+    await someoneWaits();
     await takeRole(database, { by: "test", email: by, role: administrator });
     await holder.query("commit");
     holder.release();
 
     expect(await outcome).toBe("refused");
     expect(await idOf()).toBe(0);
+  });
+});
+
+describe("someone who may not add metrics", () => {
+  it("is refused before anything waits, so that nobody else is held up", async () => {
+    await takeRole(database, { by: "test", email: by, role: administrator });
+    await giveRole(database, { by: "test", email: by, role: approver });
+    const holder = await database.connect();
+    await holder.query("begin; lock table metrics in row share mode");
+    try {
+      // Waiting for the lock would end in an error.
+      expect(await add()).toBe("refused");
+    } finally {
+      await holder.query("rollback");
+      holder.release();
+    }
   });
 });
 
@@ -209,13 +229,13 @@ describe("a new metric", () => {
   });
 
   it.each([
-    ["books", "maple", "maple"],
-    ["books", "maple", ""],
-    ["books", "", "maple"],
-    ["books", "", ""],
-  ])("can't have the name in the API %s of '%s' for '%s' too", async (apiName, first, second) => {
-    await add({ apiName }, first);
-    expect(await add({ apiName, name: "Other" }, second)).toBe("name in the API taken");
+    ["maple", "maple"],
+    ["maple", ""],
+    ["", "maple"],
+    ["", ""],
+  ])("can't have a name of a metric for '%s' when it is for '%s'", async (first, second) => {
+    await add({}, first);
+    expect(await add({ name: "Other" }, second)).toBe("name in the API taken");
     expect(await add({ apiName: "other", name: "BOOKS" }, second)).toBe("name taken");
     expect(await log()).toHaveLength(1);
   });
@@ -443,6 +463,21 @@ describe("the setting of a new metric", () => {
   it("can't be changed for another product", async () => {
     await add();
     expect(await set("desired", "required", "birch")).toBe("refused");
+  });
+
+  it("is never stored for a name in the API that is changing at that moment", async () => {
+    await add();
+    const holder = await database.connect();
+    await holder.query("begin; lock table metrics in exclusive mode");
+    await holder.query("update metrics set api_name = 'printed_books' where api_name = 'books'");
+
+    const outcome = set("desired", "required");
+    await someoneWaits();
+    await holder.query("commit");
+    holder.release();
+
+    expect(await outcome).toBe("refused");
+    expect((await database.query("select from metric_settings")).rowCount).toBe(0);
   });
 });
 
