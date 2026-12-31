@@ -1,7 +1,7 @@
 import type { Pool } from "pg";
 import { readText } from "@/api/body";
 import { json, problem } from "@/api/responses";
-import { hasEnded, parsePeriod, periodAddress, quarterOfEnd, type Period } from "@/periods/period";
+import { hasEnded, parsePeriod, periodAddress, type Period } from "@/periods/period";
 import { checkAccess, refuseToken, type Sender } from "@/products/access";
 import { approvalStates, type ApprovalState } from "./approval";
 import { parseFigures, type Figures } from "./figures";
@@ -77,11 +77,10 @@ async function stored(
   period: Period,
   metrics: Figures,
 ): Promise<Response> {
-  const quarter = (await approvalStates(database, [productId]))
-    .get(productId)
-    ?.get(quarterOfEnd(period).firstDay);
-  const status = statusNames[quarter?.status ?? "draft"];
-  return json(200, { product, period: periodAddress(period), status, metrics });
+  const answer = { product, period: periodAddress(period), metrics };
+  if (period.kind !== "quarter") return json(200, answer);
+  const state = (await approvalStates(database, [productId], period)).get(productId);
+  return json(200, { ...answer, status: statusNames[state?.status ?? "draft"] });
 }
 
 function parseJson(text: string): unknown {

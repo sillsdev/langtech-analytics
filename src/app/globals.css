@@ -451,11 +451,6 @@ tbody th,
   fill: var(--blue);
 }
 
-/* Larger than the bar, so that it is easy to point at. */
-.chart rect.target {
-  fill: transparent;
-}
-
 .chart text {
   fill: var(--text);
   font-size: 14px;

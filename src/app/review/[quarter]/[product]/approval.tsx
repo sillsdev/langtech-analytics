@@ -20,9 +20,7 @@ export function Approval({ review, again }: { review: Review; again: boolean }) 
       )}
       {status === "corrected" && (
         <Notice kind="warning" title="Corrected after it was approved">
-          {changes.length > 0
-            ? `It is a draft again until it is approved again. Changed: ${changes.map(inWords).join(", ")}`
-            : "New figures arrived for a part of this quarter, but the figures of the quarter are the same."}
+          It is a draft again until it is approved again. Changed: {changes.map(inWords).join(", ")}
         </Notice>
       )}
       {ownerIsNext && (
@@ -31,7 +29,8 @@ export function Approval({ review, again }: { review: Review; again: boolean }) 
           <p>
             {status === "draft" &&
               `${isLate ? "This review is late: it was due on" : "Review before the end of"} ${writeDay(reviewUntil)}. `}
-            When you approve, the department can check these figures for use outside SIL.
+            You approve the quarter figures in this table. The department can then check them for
+            use outside SIL.
           </p>
           <form action={approveAsOwnerAction} className="approve">
             <Seen review={review} />
@@ -49,7 +48,10 @@ export function Approval({ review, again }: { review: Review; again: boolean }) 
       {departmentIsNext && (
         <section className="panel">
           <h2>Review for the department</h2>
-          <p>When you approve, these figures may be shown to anyone, also outside SIL.</p>
+          <p>
+            You approve the quarter figures in this table. They may then be shown to anyone, also
+            outside SIL.
+          </p>
           <form action={approveAsDepartmentAction} className="approve">
             <Seen review={review} />
             <button className="primary">Approve for outside SIL</button>

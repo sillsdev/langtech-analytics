@@ -1,5 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import { dayAfter, hasEnded, moveQuarter, type Period } from "@/periods/period";
+import { changedFigures } from "./quarter";
+import { figuresBetween, metricSettings } from "./storage";
 
 const daysToReview = 21;
 
@@ -16,52 +18,70 @@ export const isLate = (quarter: Period, status: Status, now: Date) =>
 export type Status = ApprovalState["status"] | "nothing received";
 
 export interface ApprovalState {
-  /** Corrected: it was approved, but newer figures arrived since. */
+  /** Corrected: it was approved, but its figures are no longer the approved ones. */
   status: "draft" | "owner approved" | "department approved" | "corrected";
   /** The newest submission for the quarter. */
   newestId: number;
-  /** The newest submission that an owner ever approved. */
-  approvedId: number | null;
+  /** The figures of a corrected quarter that are no longer the ones that were approved. */
+  changes: ReturnType<typeof changedFigures>;
 }
 
 /**
- * How far the approval is of each quarter for which something was sent, by product and by the first day
- * of the quarter. A period belongs to the quarter in which it ends, which only matters for weeks.
+ * How far the approval of a quarter is, for each of these products that sent something for it. Weeks
+ * don't count, because no figure of a quarter comes from a week.
  */
 export async function approvalStates(
   database: Pool | PoolClient,
   productIds: number[],
-): Promise<Map<number, Map<string, ApprovalState>>> {
-  const { rows } = await database.query<ApprovalState & { productId: number; quarter: string }>(
-    `with quarters as (
-      select
-        product_id,
-        date_trunc('quarter',
-          period_first_day::timestamp + case period_kind when 'week' then interval '6 days' else '0' end
-        )::date::text as quarter,
-        max(id) as newest_id,
-        max(submission_id) filter (where level = 'owner') as by_owner,
-        max(submission_id) filter (where level = 'department') as by_department
-      from submissions
-      left join approvals on submission_id = id
-      where product_id = any($1)
-      group by product_id, quarter
-    )
-    select
-      product_id as "productId", quarter, newest_id as "newestId", by_owner as "approvedId",
-      case
-        when by_owner is null then 'draft'
-        when by_owner < newest_id then 'corrected'
-        when by_department = newest_id then 'department approved'
-        else 'owner approved'
-      end as status
-    from quarters`,
-    [productIds],
+  quarter: Period,
+): Promise<Map<number, ApprovalState>> {
+  const { rows } = await database.query<{
+    productId: number;
+    newestId: number;
+    byOwner: number | null;
+    byDepartment: number | null;
+  }>(
+    `select
+      product_id as "productId",
+      max(id) as "newestId",
+      max(submission_id) filter (where level = 'owner') as "byOwner",
+      max(submission_id) filter (where level = 'department') as "byDepartment"
+    from submissions
+    left join approvals on submission_id = id
+    where product_id = any($1) and period_kind <> 'week'
+      and period_first_day >= $2 and period_first_day < $3
+    group by product_id`,
+    [productIds, quarter.firstDay, moveQuarter(quarter, 1).firstDay],
   );
-  const states = new Map<number, Map<string, ApprovalState>>();
-  for (const { productId, quarter, ...state } of rows) {
-    const ofProduct = states.get(productId) ?? new Map<string, ApprovalState>();
-    states.set(productId, ofProduct.set(quarter, state));
+  const states = new Map<number, ApprovalState>();
+  for (const { productId, newestId, byOwner, byDepartment } of rows) {
+    if (byOwner === null) {
+      states.set(productId, { status: "draft", newestId, changes: [] });
+      continue;
+    }
+    const changes = await changesBetween(database, productId, quarter, byOwner, newestId);
+    // An earlier approval by the department was for figures that the owner has replaced since.
+    const byBoth = byDepartment !== null && byDepartment >= byOwner;
+    const approved = byBoth ? "department approved" : "owner approved";
+    const status = changes.length > 0 ? "corrected" : approved;
+    states.set(productId, { status, newestId, changes });
   }
   return states;
+}
+
+/** The figures of a quarter that changed after one submission, up to and including a later one. */
+export async function changesBetween(
+  database: Pool | PoolClient,
+  productId: number,
+  quarter: Period,
+  earlier: number,
+  later: number,
+) {
+  if (earlier === later) return [];
+  const figuresAt = async (submission: number) =>
+    (await figuresBetween(database, [productId], quarter, moveQuarter(quarter, 1), submission)).get(
+      productId,
+    ) ?? [];
+  const settings = (await metricSettings(database, [productId])).get(productId) ?? {};
+  return changedFigures(quarter, await figuresAt(earlier), await figuresAt(later), settings);
 }

@@ -65,10 +65,6 @@ export const moveQuarter = (quarter: Period, quarters: number): Period => ({
   firstDay: monthsLater(quarter.firstDay, quarters * 3),
 });
 
-/** The quarter in which a period ends. Only a week can end in another quarter than it starts in. */
-export const quarterOfEnd = (period: Period) =>
-  quarterOf(new Date(startOfNext(period).getTime() - 1));
-
 /** The last quarter that ended, which is the one to review. */
 export const lastEndedQuarter = (now: Date) => moveQuarter(quarterOf(now), -1);
 

@@ -66,7 +66,6 @@ describe("sending figures", () => {
     const stored = {
       product: "maple",
       period: "month/2026-10",
-      status: "draft",
       metrics: { active_users: 42, new_projects: 0 },
     };
     expect(sent.status).toBe(200);
@@ -258,6 +257,11 @@ describe("a refused request", () => {
   });
 
   it.each([
+    [
+      "an average that we work out ourselves",
+      { metrics: { average_monthly_active_users: 42 } },
+      "average_monthly_active_users",
+    ],
     ["an unknown metric", { metrics: { active_users: 1, activeUsers: 2 } }, "activeUsers"],
     ["a metric for later", { metrics: { jobs_run: 1 } }, "jobs_run"],
     ["a name that every object has", { metrics: { toString: 1 } }, "toString"],
@@ -305,48 +309,48 @@ describe("every response", () => {
   });
 });
 
-describe("the status of figures", () => {
-  const inside = "week/2026-09-21";
-  // Starts in FY26Q4, but ends in the quarter after it.
-  const outside = "week/2026-09-28";
+describe("the status of a quarter", () => {
+  const quarter = "maple/quarter/FY26Q4";
   const by = "petra@example.org";
   const role = { role: "approver" as const };
-  const asked = {
-    roles: [role],
-    product: "maple",
-    quarter: "FY26Q4",
-    now,
-  };
-  const newest = async () => (await loadReview(database, asked))?.approval.newestId ?? 0;
+  const asked = { roles: [role], product: "maple", quarter: "FY26Q4", now };
+  const seen = async () => ({
+    ...asked,
+    by,
+    upTo: (await loadReview(database, asked))?.approval.newestId ?? 0,
+  });
   const statusOf = async (response: Response) =>
-    ((await response.json()) as { status: string }).status;
+    ((await response.json()) as { status?: string }).status;
 
   beforeAll(() => addPerson(database, { by: "test", email: by, name: "Petra" }));
 
   beforeEach(async () => {
     await giveRole(database, { by: "test", email: by, role });
-    for (const period of ["quarter/FY26Q4", inside, outside]) {
-      await put(`maple/${period}`, { metrics: { releases: 1 } });
-    }
-    await approveAsOwner(database, { ...asked, by, upTo: await newest(), acceptsMissing: true });
+    await put(quarter, { metrics: { releases: 1 } });
   });
 
-  it("follows the quarter in which their period ends", async () => {
-    expect(await statusOf(await get("maple/quarter/FY26Q4"))).toBe("owner_approved");
-    expect(await statusOf(await get(`maple/${inside}`))).toBe("owner_approved");
-    expect(await statusOf(await get(`maple/${outside}`))).toBe("draft");
+  it("says who approved it, until one of its figures changes", async () => {
+    expect(await statusOf(await get(quarter))).toBe("draft");
+
+    await approveAsOwner(database, { ...(await seen()), acceptsMissing: true });
+    expect(await statusOf(await get(quarter))).toBe("owner_approved");
+
+    await approveAsDepartment(database, await seen());
+    expect(await statusOf(await get(quarter))).toBe("department_approved");
+    expect(await statusOf(await put(quarter, { metrics: { releases: 1 } }))).toBe(
+      "department_approved",
+    );
+
+    expect(await statusOf(await put(quarter, { metrics: { releases: 2 } }))).toBe("draft");
   });
 
-  it("says when the department approved too", async () => {
-    await approveAsDepartment(database, { ...asked, by, upTo: await newest() });
+  it.each(["day/2026-09-21", "week/2026-09-21", "month/2026-09"])(
+    "is not there for %s",
+    async (period) => {
+      const sent = await put(`maple/${period}`, { metrics: { releases: 1 } });
 
-    expect(await statusOf(await get(`maple/${inside}`))).toBe("department_approved");
-  });
-
-  it("is draft again for the whole quarter after a correction", async () => {
-    const sent = await put(`maple/${inside}`, { metrics: { releases: 2 } });
-
-    expect(await statusOf(sent)).toBe("draft");
-    expect(await statusOf(await get("maple/quarter/FY26Q4"))).toBe("draft");
-  });
+      expect(await sent.json()).not.toHaveProperty("status");
+      expect(await (await get(`maple/${period}`)).json()).not.toHaveProperty("status");
+    },
+  );
 });
