@@ -15,16 +15,17 @@ export const maySeeFigures = (roles: Role[], productId: number) =>
     }
   });
 
-/** Whether someone may approve the figures of a product for use inside the organization. */
-export const mayApproveInside = (roles: Role[], productId: number) =>
+/** Whether someone may say that the figures of a product are ready for the department to check. */
+export const mayApproveAsOwner = (roles: Role[], productId: number) =>
   roles.some(
     (role) =>
       // For any product, so that the work goes on when an owner is away.
       role.role === "approver" || (role.role === "owner" && role.productId === productId),
   );
 
-/** Whether someone may approve figures for use outside the organization. */
-export const mayApproveOutside = (roles: Role[]) => roles.some(({ role }) => role === "approver");
+/** Whether someone may approve figures for people without a role, such as outside the organization. */
+export const mayApproveAsDepartment = (roles: Role[]) =>
+  roles.some(({ role }) => role === "approver");
 
 /** Whether someone may manage roles, products and tokens. */
 export const mayManage = (roles: Role[]) => roles.some(({ role }) => role === "administrator");

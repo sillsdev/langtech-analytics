@@ -65,6 +65,10 @@ export const moveQuarter = (quarter: Period, quarters: number): Period => ({
   firstDay: monthsLater(quarter.firstDay, quarters * 3),
 });
 
+/** The quarter in which a period ends. Only a week can end in another quarter than it starts in. */
+export const quarterOfEnd = (period: Period) =>
+  quarterOf(new Date(startOfNext(period).getTime() - 1));
+
 /** The last quarter that ended, which is the one to review. */
 export const lastEndedQuarter = (now: Date) => moveQuarter(quarterOf(now), -1);
 
@@ -78,6 +82,13 @@ export function daysOf(month: Period): Period[] {
     days.push({ kind: "day", firstDay: dayOf(day) });
   }
   return days;
+}
+
+/** The day that many days later. */
+export function dayAfter(day: string, days: number): string {
+  const date = startOf(day);
+  date.setUTCDate(date.getUTCDate() + days);
+  return dayOf(date);
 }
 
 const found = (kind: PeriodKind, firstDay: string): Result => ({ period: { kind, firstDay } });
@@ -133,10 +144,8 @@ function startOfNext({ kind, firstDay }: Period): Date {
 }
 
 function mondayOf(day: string): string {
-  const date = startOf(day);
-  const daysSinceMonday = (date.getUTCDay() + 6) % 7;
-  date.setUTCDate(date.getUTCDate() - daysSinceMonday);
-  return dayOf(date);
+  const daysSinceMonday = (startOf(day).getUTCDay() + 6) % 7;
+  return dayAfter(day, -daysSinceMonday);
 }
 
 function monthsLater(firstDay: string, months: number): string {

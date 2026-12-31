@@ -411,8 +411,8 @@
           },
           "status": {
             "type": "string",
-            "enum": ["draft"],
-            "description": "Draft figures are visible only to people with a role for them."
+            "enum": ["draft", "owner_approved"],
+            "description": "Whether the owner of the product approved the quarter in which the period ends. New figures for any part of a quarter make all of it a draft again."
           },
           "metrics": {
             "$ref": "#/components/schemas/Metrics"

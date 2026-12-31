@@ -1,6 +1,6 @@
 import type { Pool } from "pg";
 import { listOwners } from "@/people/people";
-import { maySeeFigures, type Role } from "@/people/permissions";
+import { mayApproveAsOwner, maySeeFigures, type Role } from "@/people/permissions";
 import {
   hasEnded,
   lastEndedQuarter,
@@ -12,6 +12,7 @@ import {
   type Period,
 } from "@/periods/period";
 import { listProducts } from "@/products/products";
+import { approvalStates, isLate, reviewUntil, type ApprovalState, type Status } from "./approval";
 import { metricDetails, metrics, type Metric } from "./figures";
 import { monthValue, quarterFigure, type Sent } from "./quarter";
 import { figuresBetween, firstDays, metricSettings } from "./storage";
@@ -39,13 +40,17 @@ export async function loadOverview(database: Pool, { roles, quarter, now }: Ques
   const sent = await figuresBetween(database, ids, period, moveQuarter(period, 1));
   const settings = await metricSettings(database, ids);
   const owners = await listOwners(database);
+  const states = await approvalStates(database, ids);
 
   return {
     period,
     ended: hasEnded(period, now),
+    reviewUntil: reviewUntil(period),
     quarters,
     products: products.map((product) => {
       const own = sent.get(product.id) ?? [];
+      const status: Status =
+        states.get(product.id)?.get(period.firstDay)?.status ?? "nothing received";
       const required = metrics.filter((metric) => !settings.get(product.id)?.[metric]);
       const isThere = (metric: Metric) => quarterFigure(metric, period, own).value !== undefined;
       return {
@@ -53,7 +58,8 @@ export async function loadOverview(database: Pool, { roles, quarter, now }: Ques
         owners: owners.get(product.id) ?? [],
         required: required.length,
         found: required.filter(isThere).length,
-        hasFigures: own.length > 0,
+        status,
+        isLate: isLate(period, status, now),
       };
     }),
   };
@@ -79,7 +85,12 @@ export async function loadReview(
   const lastFive = [-4, -3, -2, -1, 0].map((quarters) => moveQuarter(period, quarters));
   const from = moveQuarter(period, -4);
   const until = moveQuarter(period, 1);
+  // Before the figures, or someone could approve figures that arrived in between and that they didn't see.
+  const state = (await approvalStates(database, [product.id]))
+    .get(product.id)
+    ?.get(period.firstDay);
   const sent = (await figuresBetween(database, [product.id], from, until)).get(product.id) ?? [];
+  const status: Status = state?.status ?? "nothing received";
   const settings = (await metricSettings(database, [product.id])).get(product.id) ?? {};
 
   const rows = metrics.map((metric) => ({
@@ -97,6 +108,14 @@ export async function loadReview(
     owners: (await listOwners(database)).get(product.id) ?? [],
     period,
     ended: hasEnded(period, now),
+    reviewUntil: reviewUntil(period),
+    isLate: isLate(period, status, now),
+    approval: {
+      status,
+      newestId: state?.newestId,
+      changes: await changesSinceApproval(database, product.id, period, state, sent),
+      mayApprove: mayApproveAsOwner(roles, product.id),
+    },
     quarters: quartersSince(product.since, now),
     quarterBefore: isShown(before) ? quarterName(before) : undefined,
     rows: rows.filter((row) => !isLeftOut(row)),
@@ -118,6 +137,27 @@ const perMonth = (months: Period[], sent: Sent[]) =>
       months: months.map((month) => ({ month, value: monthValue(metric, month, sent) })),
     }))
     .filter(({ months }) => months.some(({ value }) => value !== undefined));
+
+/** The figures of a corrected quarter that are no longer the ones that were approved. */
+async function changesSinceApproval(
+  database: Pool,
+  id: number,
+  period: Period,
+  state: ApprovalState | undefined,
+  now: Sent[],
+) {
+  if (state?.status !== "corrected") return [];
+  const until = moveQuarter(period, 1);
+  const approved =
+    (await figuresBetween(database, [id], period, until, state.approvedId)).get(id) ?? [];
+  return metrics
+    .map((metric) => ({
+      name: metricDetails[metric].name,
+      before: quarterFigure(metric, period, approved).value,
+      after: quarterFigure(metric, period, now).value,
+    }))
+    .filter(({ before, after }) => before !== after);
+}
 
 /** The products whose figures someone may see, and since which quarter. */
 async function visibleProducts(database: Pool, roles: Role[], now: Date) {

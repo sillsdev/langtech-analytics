@@ -74,6 +74,8 @@ export async function figuresBetween(
   productIds: number[],
   from: Period,
   until: Period,
+  /** To see what counted earlier: leaves out what arrived after this submission. */
+  upTo: number | null = null,
 ): Promise<Map<number, Sent[]>> {
   const { rows } = await database.query<{ productId: number; sent: Sent[] }>(
     `with current as (
@@ -83,6 +85,7 @@ export async function figuresBetween(
       where product_id = any($1)
         and period_kind in ('day', 'month', 'quarter')
         and period_first_day >= $2 and period_first_day < $3
+        and ($4::integer is null or id <= $4)
       order by product_id, period_kind, period_first_day, id desc
     )
     select product_id as "productId", json_agg(json_build_object(
@@ -95,7 +98,7 @@ export async function figuresBetween(
     )) as sent
     from current
     group by product_id`,
-    [productIds, from.firstDay, until.firstDay],
+    [productIds, from.firstDay, until.firstDay, upTo],
   );
   return new Map(rows.map(({ productId, sent }) => [productId, sent]));
 }

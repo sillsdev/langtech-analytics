@@ -9,6 +9,8 @@ import { requirePerson } from "@/people/sign-in";
 import { monthName, monthsOf, quarterName } from "@/periods/period";
 import { Menu } from "../../menu";
 import { Notice } from "../../notice";
+import { Status } from "../../status";
+import { Approval } from "./approval";
 import { MonthlyChart } from "./monthly-chart";
 
 // Without the name of the product, because this is also the title for people who may not see it.
@@ -46,7 +48,7 @@ export default async function ReviewPage({
               {quarter} · {writeQuarter(period)}
             </p>
             <h1>
-              {product.name} <span className="badge draft">Draft</span>
+              {product.name} <Status status={review.approval.status} isLate={review.isLate} />
             </h1>
             <p className="quiet">Owner: {owners.join(", ") || "nobody yet"}</p>
           </div>
@@ -60,6 +62,7 @@ export default async function ReviewPage({
           />
         </div>
         <Completeness review={review} />
+        <Approval review={review} again={"again" in (await searchParams)} />
         <Figures review={review} />
         {notApplicable.length > 0 && (
           <p className="quiet">Not applicable to this product: {notApplicable.join(", ")}</p>

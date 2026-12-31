@@ -1,8 +1,9 @@
 import type { Pool } from "pg";
 import { readText } from "@/api/body";
 import { json, problem } from "@/api/responses";
-import { hasEnded, parsePeriod, periodAddress, type Period } from "@/periods/period";
-import { checkAccess, refuseToken } from "@/products/access";
+import { hasEnded, parsePeriod, periodAddress, quarterOfEnd, type Period } from "@/periods/period";
+import { checkAccess, refuseToken, type Sender } from "@/products/access";
+import { approvalStates } from "./approval";
 import { parseFigures, type Figures } from "./figures";
 import { currentFigures, storeFigures } from "./storage";
 
@@ -40,7 +41,7 @@ export async function putFigures(
 
   const done = await storeFigures(database, access.sender, read.period, sent.figures);
   if (!done) return refuseToken();
-  return stored(address.product, read.period, sent.figures);
+  return stored(database, access.sender, address.product, read.period, sent.figures);
 }
 
 /** A product reads back the figures that count now for a period. */
@@ -57,12 +58,24 @@ export async function getFigures(
 
   const figures = await currentFigures(database, access.sender.productId, read.period);
   return figures
-    ? stored(address.product, read.period, figures)
+    ? stored(database, access.sender, address.product, read.period, figures)
     : problem(404, "There are no figures for this period.");
 }
 
-const stored = (product: string, period: Period, metrics: Figures) =>
-  json(200, { product, period: periodAddress(period), status: "draft", metrics });
+async function stored(
+  database: Pool,
+  { productId }: Sender,
+  product: string,
+  period: Period,
+  metrics: Figures,
+): Promise<Response> {
+  const quarter = (await approvalStates(database, [productId]))
+    .get(productId)
+    ?.get(quarterOfEnd(period).firstDay);
+  // A corrected quarter waits for approval like any other draft.
+  const status = quarter?.status === "owner approved" ? "owner_approved" : "draft";
+  return json(200, { product, period: periodAddress(period), status, metrics });
+}
 
 function parseJson(text: string): unknown {
   try {

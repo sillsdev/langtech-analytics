@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { writeQuarter } from "@/app/format";
+import { writeDay, writeQuarter } from "@/app/format";
 import { Header } from "@/app/header";
 import { database } from "@/database/database";
 import { loadOverview } from "@/figures/review";
@@ -9,6 +9,7 @@ import { requirePerson } from "@/people/sign-in";
 import { quarterName } from "@/periods/period";
 import { Menu } from "../menu";
 import { Notice } from "../notice";
+import { Status } from "../status";
 
 export const metadata: Metadata = { title: "Review" };
 
@@ -18,7 +19,7 @@ export default async function OverviewPage({ params }: PageProps<"/review/[quart
   const { name, roles } = await requirePerson(database());
   const overview = await loadOverview(database(), { ...(await params), roles, now: new Date() });
   if (!overview) notFound();
-  const { period, ended, quarters, products } = overview;
+  const { period, ended, reviewUntil, quarters, products } = overview;
   const quarter = quarterName(period);
 
   return (
@@ -31,6 +32,7 @@ export default async function OverviewPage({ params }: PageProps<"/review/[quart
               {quarter} · {writeQuarter(period)}
             </p>
             <h1>Review</h1>
+            <p className="quiet">Owners review these figures until {writeDay(reviewUntil)}</p>
           </div>
           <Menu
             label="Quarter"
@@ -68,7 +70,7 @@ function Products({ quarter, products }: { quarter: string; products: Overview["
           </tr>
         </thead>
         <tbody>
-          {products.map(({ slug, name, owners, required, found, hasFigures }) => (
+          {products.map(({ slug, name, owners, required, found, status, isLate }) => (
             <tr key={slug}>
               <th scope="row">
                 <Link href={`/review/${quarter}/${slug}`}>{name}</Link>
@@ -78,11 +80,7 @@ function Products({ quarter, products }: { quarter: string; products: Overview["
                 {found} of {required}
               </td>
               <td>
-                {hasFigures ? (
-                  <span className="badge draft">Draft</span>
-                ) : (
-                  <span className="badge">Nothing received</span>
-                )}
+                <Status status={status} isLate={isLate} />
               </td>
             </tr>
           ))}

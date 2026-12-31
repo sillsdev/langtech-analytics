@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  mayApproveInside,
-  mayApproveOutside,
+  mayApproveAsOwner,
+  mayApproveAsDepartment,
   mayManage,
   maySeeFigures,
   type Role,
@@ -18,16 +18,16 @@ const administrator: Role[] = [{ role: "administrator" }];
 
 describe("what each role may do", () => {
   it.each([
-    // roles, sees figures, approves inside, approves outside, manages
+    // roles, sees figures, approves as owner, approves as department, manages
     ["staff without a role", staff, false, false, false, false],
     ["a team member", member, true, false, false, false],
     ["an owner", owner, true, true, false, false],
     ["an approver", approver, true, true, true, false],
     ["an administrator", administrator, true, false, false, true],
-  ])("%s", (_, roles, figures, inside, outside, manage) => {
+  ])("%s", (_, roles, figures, asOwner, asDepartment, manage) => {
     expect(maySeeFigures(roles, maple)).toBe(figures);
-    expect(mayApproveInside(roles, maple)).toBe(inside);
-    expect(mayApproveOutside(roles)).toBe(outside);
+    expect(mayApproveAsOwner(roles, maple)).toBe(asOwner);
+    expect(mayApproveAsDepartment(roles)).toBe(asDepartment);
     expect(mayManage(roles)).toBe(manage);
   });
 
@@ -36,15 +36,15 @@ describe("what each role may do", () => {
     ["an owner", owner, false, false],
     ["an approver", approver, true, true],
     ["an administrator", administrator, true, false],
-  ])("%s, with another product", (_, roles, figures, inside) => {
+  ])("%s, with another product", (_, roles, figures, asOwner) => {
     expect(maySeeFigures(roles, birch)).toBe(figures);
-    expect(mayApproveInside(roles, birch)).toBe(inside);
+    expect(mayApproveAsOwner(roles, birch)).toBe(asOwner);
   });
 });
 
 it("someone with two roles may do what either of them allows", () => {
   const roles = [...owner, ...administrator];
 
-  expect(mayApproveInside(roles, maple)).toBe(true);
+  expect(mayApproveAsOwner(roles, maple)).toBe(true);
   expect(mayManage(roles)).toBe(true);
 });
