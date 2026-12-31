@@ -28,6 +28,7 @@ interface Approval extends Decision {
   upTo: number;
 }
 
+/** Figures changed: the figures or their approval are no longer what this person saw. */
 export type Outcome = "approved" | "refused" | "figures missing" | "figures changed";
 
 /** Not final: it no longer has the approval by the department that this person saw. */
@@ -72,7 +73,8 @@ function approve(
     if (state.status === "department approved" || state.status === `${level} approved`) {
       return "approved";
     }
-    if (level === "department" && state.status !== "owner approved") return "refused";
+    // From an old page: someone reopened the quarter, or its figures changed.
+    if (level === "department" && state.status !== "owner approved") return "figures changed";
 
     await client.query("insert into approvals (submission_id, level) values ($1, $2)", [
       state.newestId,

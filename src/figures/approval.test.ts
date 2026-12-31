@@ -404,7 +404,7 @@ describe("the approval of the department", () => {
   });
 
   it("comes after the one of the owner, and is written down", async () => {
-    expect(await approveForDepartment()).toBe("refused");
+    expect(await approveForDepartment()).toBe("figures changed");
     expect(await status()).toBe("draft");
 
     await approve();
@@ -457,7 +457,7 @@ describe("the approval of the department", () => {
     await approveForDepartment();
     await storeUnchecked("quarter/FY27Q1", { languages: 13 });
     expect(await status()).toBe("corrected");
-    expect(await approveForDepartment()).toBe("refused");
+    expect(await approveForDepartment()).toBe("figures changed");
 
     await approve();
     expect(await status()).toBe("owner approved");
@@ -555,7 +555,7 @@ describe("reopening a quarter", () => {
 
   it("needs both approvals again, also without changes", async () => {
     await reopenQuarter();
-    expect(await approveForDepartment()).toBe("refused");
+    expect(await approveForDepartment()).toBe("figures changed");
 
     await approve();
     expect(await status()).toBe("owner approved");
