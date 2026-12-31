@@ -114,7 +114,10 @@ function readMonth(figures: ReturnType<typeof figuresOf>, month: Period) {
   };
 }
 
-/** Finds the figures for one metric in the periods asked for, and skips what was not sent. */
+/**
+ * Finds the figures for one metric in the periods asked for, and skips what was not sent. When a period
+ * is there twice, the last one counts.
+ */
 function figuresOf(metric: Metric, all: Sent[]) {
   const found = new Map(all.map((sent) => [periodAddress(sent.period), sent]));
   return (periods: Period[]) =>

@@ -2,7 +2,13 @@
 
 import { notFound, redirect } from "next/navigation";
 import { database } from "@/database/database";
-import { approveAsDepartment, approveAsOwner, reopen, type Outcome } from "@/figures/approve";
+import {
+  approveAsDepartment,
+  approveAsOwner,
+  reopen,
+  type Outcome,
+  type ReopenOutcome,
+} from "@/figures/approve";
 import { requirePerson } from "@/people/sign-in";
 
 export async function approveAsOwnerAction(form: FormData) {
@@ -18,14 +24,9 @@ export async function approveAsDepartmentAction(form: FormData) {
 
 export async function reopenAction(form: FormData) {
   const request = await readDecision(form);
-  const outcome = await reopen(database(), {
-    ...request,
-    reason: read(form, "reason"),
-    finalSince: read(form, "finalSince"),
-  });
-  if (outcome === "refused") notFound();
-  const result = { reopened: "", "reason refused": "?again=reason", "not final": "?again=reopen" };
-  redirect(`/review/${request.quarter}/${request.product}${result[outcome]}`);
+  const reason = read(form, "reason");
+  const finalSince = read(form, "finalSince");
+  showResult(request, await reopen(database(), { ...request, reason, finalSince }));
 }
 
 const readApproval = async (form: FormData) => ({
@@ -49,11 +50,21 @@ function read(form: FormData, name: string): string {
   return typeof value === "string" ? value : notFound();
 }
 
+/** What the address says after each outcome, so that the page can explain it. */
+const messages = {
+  approved: "",
+  "figures missing": "?again=approve",
+  "figures changed": "?again=approve",
+  reopened: "",
+  "reason refused": "?again=reason",
+  "not final": "?again=reopen",
+};
+
 function showResult(
   { product, quarter }: { product: string; quarter: string },
-  outcome: Outcome,
+  outcome: Outcome | ReopenOutcome,
 ): never {
   if (outcome === "refused") notFound();
   // Safe to put in an address: these are the name of a product and a quarter that exist.
-  redirect(`/review/${quarter}/${product}${outcome === "approved" ? "" : "?again=approve"}`);
+  redirect(`/review/${quarter}/${product}${messages[outcome]}`);
 }

@@ -423,7 +423,7 @@
           "status": {
             "type": "string",
             "enum": ["draft", "owner_approved", "department_approved"],
-            "description": "Only for a quarter: how far its approval is, first by the owner of the product, then by the department. It is a draft again when one of its figures changes, totals that we add up from months or days included. Days, weeks and months have no status."
+            "description": "Only for a quarter: how far its approval is, first by the owner of the product, then by the department. When only the owner has approved it, it is a draft again when one of its figures changes, totals that we add up from months or days included. When the department has approved it, it is final, and only a draft again when an approver reopens it. Days, weeks and months have no status."
           },
           "metrics": {
             "$ref": "#/components/schemas/Metrics"

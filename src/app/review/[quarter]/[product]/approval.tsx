@@ -26,8 +26,8 @@ export function Approval({ review, again }: Props) {
         </Notice>
       )}
       {again === "reopen" && mayReopen && (
-        <Notice kind="warning" title="You did not reopen the quarter">
-          Someone else did after you opened the page. This is how the quarter is now.
+        <Notice kind="warning" title="The quarter was already reopened">
+          This happened after you opened the page, so you changed nothing.
         </Notice>
       )}
       {isFinal && (

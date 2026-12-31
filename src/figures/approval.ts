@@ -23,7 +23,7 @@ export interface ApprovalState {
   /** The newest submission for the quarter. */
   newestId: number;
   /** When the department approved a quarter that is final. Tells one approval from a later one. */
-  finalSince?: string;
+  finalSince?: string | undefined;
   /** The figures of a corrected quarter that are no longer the ones that were approved. */
   changes: ReturnType<typeof changedFigures>;
 }
@@ -72,8 +72,7 @@ export async function approvalStates(
       status,
       newestId,
       changes,
-      ...(status === "department approved" &&
-        departmentAt && { finalSince: departmentAt.toISOString() }),
+      finalSince: status === "department approved" ? departmentAt?.toISOString() : undefined,
     });
   }
   return states;

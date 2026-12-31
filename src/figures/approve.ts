@@ -30,6 +30,9 @@ interface Approval extends Decision {
 
 export type Outcome = "approved" | "refused" | "figures missing" | "figures changed";
 
+/** Not final: it no longer has the approval by the department that this person saw. */
+export type ReopenOutcome = "reopened" | "refused" | "reason refused" | "not final";
+
 /** Says that the figures of a product in a quarter are ready for the department to check. */
 export async function approveAsOwner(
   database: Pool,
@@ -93,7 +96,7 @@ export async function reopen(
     /** Which approval by the department this person saw. */
     finalSince: string;
   },
-): Promise<"reopened" | "refused" | "reason refused" | "not final"> {
+): Promise<ReopenOutcome> {
   const review = await loadReview(database, request);
   if (!review?.approval.mayReopen) return "refused";
   const reason = request.reason.trim();
@@ -115,8 +118,13 @@ export async function reopen(
   });
 }
 
-/** One line, so that nobody can make it look like more than one line of the log. */
-const isReason = (text: string) => /^[^\p{Cc}\p{Zl}\p{Zp}]{1,500}$/u.test(text);
+/**
+ * Something that people can see, on one line and in one direction, so that nobody can make the log look
+ * different from what it says.
+ */
+const isReason = (text: string) =>
+  /^[^\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]{1,500}$/u.test(text) &&
+  /[^\s\p{Default_Ignorable_Code_Point}]/u.test(text);
 
 /** Decides about a quarter while nothing else can change it, when this person may do so at that moment. */
 function decide<Result>(

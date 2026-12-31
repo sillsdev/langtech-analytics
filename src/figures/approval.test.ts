@@ -41,6 +41,16 @@ async function senderFor(product: string) {
 const send = async (product: string, address: string, figures: Figures) =>
   (await senderFor(product))(address, figures);
 
+/** A quarter whose figures come from the quarter itself, from months and from days. */
+async function sendMixedQuarter() {
+  await send("maple", "quarter/FY27Q1", { languages: 12 });
+  await send("maple", "month/2026-10", { new_projects: 3, active_users: 40 });
+  await send("maple", "month/2026-11", { new_projects: 5, active_users: 44 });
+  for (const day of daysOf(period("month/2026-12"))) {
+    await send("maple", periodAddress(day), { new_projects: 1 });
+  }
+}
+
 /** Stores figures without the check of the API, such as someone could do in the database itself. */
 async function storeUnchecked(address: string, figures: Figures) {
   const { kind, firstDay } = period(address);
@@ -120,6 +130,17 @@ const waiting = (count: number) =>
     );
     expect(rowCount).toBe(count);
   });
+
+/** Makes everything that decides about Maple wait, until the function that it returns is called. */
+async function holdMaple() {
+  const holder = await database.connect();
+  await holder.query("begin");
+  await holder.query("select from products where id = $1 for update", [maple]);
+  return async () => {
+    await holder.query("commit");
+    holder.release();
+  };
+}
 
 const log = async () =>
   (await database.query<{ by: string; action: string }>("select by, action from log")).rows;
@@ -303,12 +324,7 @@ describe("a correction after approval", () => {
 
 describe("an approval covers the figures of the quarter", () => {
   beforeEach(async () => {
-    await send("maple", "quarter/FY27Q1", { languages: 12 });
-    await send("maple", "month/2026-10", { new_projects: 3, active_users: 40 });
-    await send("maple", "month/2026-11", { new_projects: 5, active_users: 44 });
-    for (const day of daysOf(period("month/2026-12"))) {
-      await send("maple", periodAddress(day), { new_projects: 1 });
-    }
+    await sendMixedQuarter();
     await approve();
   });
 
@@ -464,12 +480,7 @@ describe("the approval of the department", () => {
 
 describe("a final quarter", () => {
   beforeEach(async () => {
-    await send("maple", "quarter/FY27Q1", { languages: 12 });
-    await send("maple", "month/2026-10", { new_projects: 3, active_users: 40 });
-    await send("maple", "month/2026-11", { new_projects: 5, active_users: 44 });
-    for (const day of daysOf(period("month/2026-12"))) {
-      await send("maple", periodAddress(day), { new_projects: 1 });
-    }
+    await sendMixedQuarter();
     await approve();
     await approveForDepartment();
   });
@@ -595,6 +606,8 @@ describe("reopening a quarter", () => {
     ["more than 500 characters", "a".repeat(501)],
     ["more than one line", "One\nPetra reopened something else"],
     ["a character that can't be stored", "a\0b"],
+    ["only characters that nobody can see", "\u200B \u2060\u3164"],
+    ["a character that turns the text around", "A \u202Emistake"],
   ])("needs a reason, and not %s", async (_, reason) => {
     expect(await reopenQuarter({ reason })).toBe("reason refused");
     expect(await status()).toBe("department approved");
@@ -654,7 +667,7 @@ describe("reopening a quarter", () => {
   });
 });
 
-describe("an approval by the department and new figures at the same moment", () => {
+describe("a decision about a quarter and new figures at the same moment", () => {
   beforeEach(async () => {
     await send("maple", "quarter/FY27Q1", { languages: 12 });
     await approve();
@@ -665,15 +678,12 @@ describe("an approval by the department and new figures at the same moment", () 
     first: () => Promise<First>,
     second: () => Promise<Second>,
   ): Promise<[First, Second]> {
-    const holder = await database.connect();
-    await holder.query("begin");
-    await holder.query("select from products where id = $1 for update", [maple]);
+    const letGo = await holdMaple();
     const one = first();
     await waiting(1);
     const two = second();
     await waiting(2);
-    await holder.query("commit");
-    holder.release();
+    await letGo();
     return Promise.all([one, two]);
   }
 
@@ -700,6 +710,18 @@ describe("an approval by the department and new figures at the same moment", () 
       ),
     ).toEqual(["stored", "figures changed"]);
     expect(await status()).toBe("corrected");
+  });
+
+  it("accepts the figures when reopening was first, and refuses them when it was not", async () => {
+    await approveForDepartment();
+    const sendMaple = await senderFor("maple");
+    const sendNew = () => sendMaple("quarter/FY27Q1", { languages: 13 });
+
+    expect(await inOrder(sendNew, () => reopenQuarter())).toEqual(["final", "reopened"]);
+    await approve();
+    await approveForDepartment();
+    expect(await inOrder(() => reopenQuarter(), sendNew)).toEqual(["reopened", "stored"]);
+    expect(await status()).toBe("draft");
   });
 });
 
@@ -732,15 +754,12 @@ it("someone who loses their role while their approval waits can no longer approv
   await send("maple", "quarter/FY27Q1", { languages: 12 });
   const petra = { ...(await asShown()), by: "petra@example.org", acceptsMissing: true };
   await setRoles(petra.by, approver);
-  const holder = await database.connect();
-  await holder.query("begin");
-  await holder.query("select from products where id = $1 for update", [maple]);
+  const letGo = await holdMaple();
 
   const outcome = approveAsOwner(database, petra);
   await waiting(1);
   await setRoles(petra.by, []);
-  await holder.query("commit");
-  holder.release();
+  await letGo();
 
   expect(await outcome).toBe("refused");
   expect(await status()).toBe("draft");

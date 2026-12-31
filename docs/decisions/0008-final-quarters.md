@@ -2,7 +2,8 @@
 
 **Status:** accepted, 31 December 2026
 
-This replaces the part of [record 6](0006-two-approvals.md) that lets a correction end the approval of the
+This replaces the part of [record 6](0006-two-approvals.md) and
+[record 7](0007-approve-quarter-figures.md) that lets a correction end the approval of the
 department. When only the owner approved, a correction still makes the quarter a draft.
 
 ## Why
@@ -16,7 +17,8 @@ hands, must not change them or make them disappear.
   `changedFigures` decides this, the same rule as for approvals.
 - An approver can reopen a final quarter, and has to give a reason. Both approvals are deleted, so the
   quarter is a draft and needs both again, also when no figure changes.
-- The log keeps who approved, who reopened and why. The reason is shown nowhere else.
+- The log keeps who approved, who reopened and why, for 12 months like everything in it. The reason is
+  shown nowhere else.
 
 ## What this means
 

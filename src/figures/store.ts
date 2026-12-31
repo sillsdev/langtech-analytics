@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import { transaction } from "@/database/database";
-import { moveQuarter, periodAddress, quarterOf, type Period } from "@/periods/period";
+import { moveQuarter, quarterOf, type Period } from "@/periods/period";
 import type { Sender } from "@/products/access";
 import { approvalStates } from "./approval";
 import { sameFigures, type Figures } from "./figures";
@@ -63,10 +63,7 @@ async function changesFinalQuarter(
 
   const until = moveQuarter(quarter, 1);
   const before = (await figuresBetween(client, [productId], quarter, until)).get(productId) ?? [];
-  const address = periodAddress(period);
-  const after = [
-    ...before.filter((sent) => periodAddress(sent.period) !== address),
-    { period, figures, source: "", receivedOn: "" },
-  ];
+  // The last one for a period counts, so this replaces what was sent for it before.
+  const after = [...before, { period, figures, source: "", receivedOn: "" }];
   return changedFigures(quarter, before, after).length > 0;
 }
