@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { DatabaseError } from "pg";
+import { Client, DatabaseError } from "pg";
 import { database } from "@/database/database";
 import { addPerson, giveRole } from "@/people/people";
 import { listProducts } from "@/products/products";
@@ -11,9 +11,9 @@ const privateFile = "private/example-data.sql";
 const { values: options } = parseArgs({ options: { replace: { type: "boolean" } } });
 
 // Made-up people must never end up between real ones, and --replace must never empty a real database.
-const { hostname, searchParams } = new URL(process.env.DATABASE_URL ?? "");
-// A "host" after the question mark would replace the one before it.
-if ((hostname !== "127.0.0.1" && hostname !== "localhost") || searchParams.has("host")) {
+// This asks the package that will connect, because another one can read another host in the same address.
+const { host } = new Client({ connectionString: process.env.DATABASE_URL });
+if (host !== "127.0.0.1" && host !== "localhost") {
   throw new Error("Example data is only for a database on your own computer.");
 }
 
@@ -28,15 +28,15 @@ if (options.replace) {
   );
 }
 
-for (const name of [
-  "Adam, administrator",
-  "Petra, approver",
-  "Owen, owner",
-  "Mia, member",
-  "Sam, no role",
-]) {
-  const email = `${name.split(",")[0]?.toLowerCase() ?? ""}@example.org`;
-  await addPerson(database(), { by, email, name });
+const people = {
+  adam: "Adam, administrator",
+  petra: "Petra, approver",
+  owen: "Owen, owner",
+  mia: "Mia, member",
+  sam: "Sam, no role",
+};
+for (const [address, name] of Object.entries(people)) {
+  await addPerson(database(), { by, email: `${address}@example.org`, name });
 }
 
 if (privateData === undefined) {
@@ -44,16 +44,20 @@ if (privateData === undefined) {
   console.log(`Loaded the made-up products Maple and Birch, because there is no ${privateFile}.`);
 } else {
   await runPrivateFile(privateData);
-  // The file knows who works on which product. These roles are for all of them.
+  // The file only gives roles for a product, and these are for all products. They come after it,
+  // because a file that gives them too would fail on a role that is already there.
   await giveRole(database(), { by, email: "adam@example.org", role: { role: "administrator" } });
   await giveRole(database(), { by, email: "petra@example.org", role: { role: "approver" } });
   console.log(`Loaded your private figures from ${privateFile}. Don't share them.`);
 }
 
 async function runPrivateFile(sql: string) {
+  const client = await database().connect();
+  // Postgres would write a query with a mistake, so the whole file, in its log.
+  await client.query("set log_min_messages = panic");
   try {
     // eslint-disable-next-line no-restricted-syntax -- The file is the query, on someone's own computer.
-    await database().query(sql);
+    await client.query(sql);
   } catch (error) {
     // The error of the database can quote the file, so none of it is shown or passed on.
     const { code, position } = error instanceof DatabaseError ? error : {};
@@ -61,5 +65,7 @@ async function runPrivateFile(sql: string) {
     throw new Error(
       `${privateFile} has a mistake${line ? ` in line ${String(line)}` : ""} (Postgres error ${code ?? "unknown"}). Correct it, and run: pnpm example-data --replace`,
     );
+  } finally {
+    client.release(true);
   }
 }

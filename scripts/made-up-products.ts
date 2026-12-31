@@ -17,7 +17,7 @@ import {
 } from "@/periods/period";
 import { addProduct, checkToken, createToken, listProducts } from "@/products/products";
 
-/** Adds Maple and Birch, with a role for each made-up person except Sam. */
+/** Adds Maple and Birch, with a role for each made-up person except Sam. Add the people first. */
 export async function addMadeUpProducts() {
   await addProduct(database(), { slug: "maple", name: "Maple" });
   await addProduct(database(), { slug: "birch", name: "Birch" });

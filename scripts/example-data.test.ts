@@ -62,6 +62,8 @@ it("adds made-up products when there is no private file", async () => {
   expect(worked).toBe(true);
   expect(await productNames()).toEqual(["Birch", "Maple"]);
   expect(await rolesOf(database, "petra@example.org")).toEqual([{ role: "approver" }]);
+  // Three quarters by the owner, and one of those by the department.
+  expect((await database.query("select from approvals")).rowCount).toBe(4);
 });
 
 it("runs the private file instead, after adding the made-up people", async () => {
@@ -98,17 +100,39 @@ it("only replaces what is there when asked to", async () => {
 it("empties nothing in a database that may be elsewhere, or for an unknown option", async () => {
   await addProduct(database, { slug: "maple", name: "Maple" });
 
-  // This is our own database, so only the check on the address can stop the command.
-  const elsewhere = await run(["--replace"], `${address}&host=127.0.0.1`);
-  expect(elsewhere.output).toContain("only for a database on your own computer");
+  const elsewhere = [
+    "postgres://postgres:local@database.invalid/analytics",
+    `${address}&host=database.invalid`,
+    // Not every program reads the same host in these two.
+    "http://localhost\\@database.invalid/analytics?application_name=a b",
+    " postgres://postgres:local@localhost/analytics",
+  ];
+  for (const url of elsewhere) {
+    const { output } = await run(["--replace"], url);
+    expect(output).toContain("only for a database on your own computer");
+  }
   expect((await run(["--replace", "--all"])).worked).toBe(false);
 
   expect(await productNames()).toEqual(["Maple"]);
 });
 
+it("keeps the private file out of the log of the database", async () => {
+  await writePrivateFile(
+    "insert into products (slug, name) values ('oak', current_setting('log_min_messages'))",
+  );
+
+  await run();
+
+  expect(await productNames()).toEqual(["panic"]);
+});
+
 it.each([
   ["a word that is not SQL", "select 1;\nsecret-figure 4321;", "line 2"],
-  ["a value that is refused", "insert into products (slug, name) values ('4321 Secret', '')", ""],
+  [
+    "a value that is refused",
+    "insert into products (slug, name) values ('4321 Secret', '')",
+    "23514",
+  ],
 ])("says nothing of what is in a private file with %s", async (_, text, place) => {
   await writePrivateFile(text);
 
