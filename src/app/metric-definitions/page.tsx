@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { database } from "@/database/database";
-import { metricDetails, metrics } from "@/figures/figures";
+import { metricDetails, monthlyAverage, quarterMetrics } from "@/figures/figures";
 import { requirePerson } from "@/people/sign-in";
 import api from "../../../openapi.json";
 import { Header } from "../header";
 
 export const metadata: Metadata = { title: "Metric definitions" };
 
-const definitions = api.components.schemas.Metrics.properties;
+const sent = api.components.schemas.Metrics.properties;
 
 export default async function MetricDefinitionsPage() {
   const { name } = await requirePerson(database());
@@ -18,9 +18,7 @@ export default async function MetricDefinitionsPage() {
       <main>
         <div>
           <h1>Metric definitions</h1>
-          <p className="quiet">
-            Every figure is a whole number: a count for one product in one period.
-          </p>
+          <p className="quiet">Every figure is a whole number, for one product in one period.</p>
         </div>
         <div className="table">
           <table>
@@ -36,17 +34,20 @@ export default async function MetricDefinitionsPage() {
               </tr>
             </thead>
             <tbody>
-              {metrics.map((metric) => {
+              {quarterMetrics.map((metric) => {
                 const { name, about, addsUp } = metricDetails[metric];
+                const isSent = metric !== monthlyAverage;
                 return (
                   <tr key={metric}>
                     <th scope="row">{name}</th>
-                    <td>{definitions[metric].description}</td>
-                    <td className="short">{about}</td>
-                    <td className="short">{addsUp ? "Yes" : "No"}</td>
-                    <td className="short">
-                      <code>{metric}</code>
+                    <td>
+                      {isSent
+                        ? sent[metric].description
+                        : "The average of active users in the three months of a quarter, rounded to a whole number. We work it out, so products don’t send it."}
                     </td>
+                    <td className="short">{about}</td>
+                    <td className="short">{isSent ? (addsUp ? "Yes" : "No") : "–"}</td>
+                    <td className="short">{isSent ? <code>{metric}</code> : "–"}</td>
                   </tr>
                 );
               })}

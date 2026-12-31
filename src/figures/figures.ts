@@ -13,6 +13,16 @@ export const metrics = [
 
 export type Metric = (typeof metrics)[number];
 
+/** Worked out from the three months, so a product can't send it. */
+export const monthlyAverage = "average_monthly_active_users";
+
+export type QuarterMetric = Metric | typeof monthlyAverage;
+
+/** What a quarter has a figure for, in the order in which people see it. */
+export const quarterMetrics = metrics.flatMap((metric): QuarterMetric[] =>
+  metric === "active_users" ? [metric, monthlyAverage] : [metric],
+);
+
 interface Details {
   name: string;
   /** What the metric tells us about. */
@@ -22,9 +32,10 @@ interface Details {
 }
 
 /** How people read a metric. What it counts is in `openapi.json`, for the products that send it. */
-export const metricDetails: Record<Metric, Details> = {
+export const metricDetails: Record<QuarterMetric, Details> = {
   // Someone who is active in three months is still one user in the quarter.
   active_users: { name: "Active users", about: "Users", addsUp: false },
+  [monthlyAverage]: { name: "Average monthly active users", about: "Users", addsUp: false },
   active_projects: { name: "Active projects", about: "Projects", addsUp: false },
   new_projects: { name: "New projects", about: "Projects", addsUp: true },
   user_countries: { name: "User countries", about: "Users", addsUp: false },
@@ -38,6 +49,9 @@ export const metricDetails: Record<Metric, Details> = {
 
 /** The figures of one product in one period. A metric that isn't here is missing, which is not 0. */
 export type Figures = Partial<Record<Metric, number>>;
+
+/** The metrics that a product doesn't have to send, and why. */
+export type Settings = Partial<Record<Metric, "desired" | "not applicable">>;
 
 const isMetric = (name: string): name is Metric => metrics.some((metric) => metric === name);
 

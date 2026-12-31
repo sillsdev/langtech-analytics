@@ -11,9 +11,9 @@ it.
 - **Figure:** one whole number, for one metric of one product in one period.
 - **Role:** what someone may do, for the whole system or for one product. Someone who signs in without
   one gets no access, colleagues included. `src/people/permissions.ts` has the roles.
-- **Draft, owner approved, department approved:** how far a figure is. Owner approved means that it is
-  ready for the department to check. Only department approved figures may be shown to people without a
-  role, which includes everyone outside SIL.
+- **Draft, owner approved, department approved:** how far the figures of a quarter are. Owner approved
+  means that they are ready for the department to check. Only department approved figures may be shown to
+  people without a role, which includes everyone outside SIL. Days, weeks and months have no status.
 
 ## Security comes first
 

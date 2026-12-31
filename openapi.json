@@ -116,7 +116,6 @@
                 "example": {
                   "product": "scriptureforge",
                   "period": "month/2026-10",
-                  "status": "draft",
                   "metrics": {
                     "active_users": 42,
                     "active_projects": 18,
@@ -232,7 +231,6 @@
                 "example": {
                   "product": "scriptureforge",
                   "period": "month/2026-10",
-                  "status": "draft",
                   "metrics": {
                     "active_users": 42,
                     "active_projects": 18,
@@ -400,7 +398,7 @@
       },
       "StoredFigures": {
         "type": "object",
-        "required": ["product", "period", "status", "metrics"],
+        "required": ["product", "period", "metrics"],
         "properties": {
           "product": {
             "type": "string"
@@ -412,7 +410,7 @@
           "status": {
             "type": "string",
             "enum": ["draft", "owner_approved", "department_approved"],
-            "description": "How far the approval is of the quarter in which the period ends: first by the owner of the product, then by the department. New figures for any part of a quarter make all of it a draft again."
+            "description": "Only for a quarter: how far its approval is, first by the owner of the product, then by the department. It is a draft again when one of its figures changes, totals that we add up from months or days included. Days, weeks and months have no status."
           },
           "metrics": {
             "$ref": "#/components/schemas/Metrics"

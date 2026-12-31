@@ -55,3 +55,10 @@ export async function transaction<Result>(
     client.off("error", ignore);
   }
 }
+
+/** Runs queries that all see the database as it is at one moment, whatever arrives in between. */
+export const snapshot = <Result>(pool: Pool, work: (client: PoolClient) => Promise<Result>) =>
+  transaction(pool, async (client) => {
+    await client.query("set transaction isolation level repeatable read, read only");
+    return work(client);
+  });

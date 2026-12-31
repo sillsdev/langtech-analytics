@@ -4,7 +4,7 @@ import { writeLog } from "@/people/log";
 import { rolesOf } from "@/people/people";
 import { mayApproveAsDepartment, mayApproveAsOwner, type Role } from "@/people/permissions";
 import { quarterName } from "@/periods/period";
-import { approvalStates } from "./approval";
+import { approvalStates, changesBetween } from "./approval";
 import { loadReview, type Review } from "./review";
 
 interface Approval {
@@ -60,17 +60,18 @@ function approve(
       level === "owner" ? mayApproveAsOwner(roles, product.id) : mayApproveAsDepartment(roles);
     if (!mayApprove) return "refused";
 
-    const state = (await approvalStates(client, [product.id]))
-      .get(product.id)
-      ?.get(period.firstDay);
-    if (state?.newestId !== upTo) return "figures changed";
+    const state = (await approvalStates(client, [product.id], period)).get(product.id);
+    const wasSeen = state && Number.isInteger(upTo) && upTo > 0 && upTo <= state.newestId;
+    if (!wasSeen) return "figures changed";
+    const changes = await changesBetween(client, product.id, period, upTo, state.newestId);
+    if (changes.length > 0) return "figures changed";
     if (state.status === "department approved" || state.status === `${level} approved`) {
       return "approved";
     }
     if (level === "department" && state.status !== "owner approved") return "refused";
 
     await client.query("insert into approvals (submission_id, level) values ($1, $2)", [
-      upTo,
+      state.newestId,
       level,
     ]);
     const name = `${quarterName(period)} of ${product.name} (${product.slug})`;

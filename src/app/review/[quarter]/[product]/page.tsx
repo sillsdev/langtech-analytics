@@ -6,12 +6,12 @@ import { Header } from "@/app/header";
 import { database } from "@/database/database";
 import { loadReview, type Review } from "@/figures/review";
 import { requirePerson } from "@/people/sign-in";
-import { monthName, monthsOf, quarterName } from "@/periods/period";
+import { quarterName } from "@/periods/period";
 import { Menu } from "../../menu";
 import { Notice } from "../../notice";
 import { Status } from "../../status";
 import { Approval } from "./approval";
-import { MonthlyChart } from "./monthly-chart";
+import { Chart } from "./chart";
 
 // Without the name of the product, because this is also the title for people who may not see it.
 export const metadata: Metadata = { title: "Figures of a quarter" };
@@ -23,9 +23,9 @@ export default async function ReviewPage({
   const { name, roles } = await requirePerson(database());
   const review = await loadReview(database(), { ...(await params), roles, now: new Date() });
   if (!review) notFound();
-  const { product, owners, period, quarters, notApplicable, months, charts } = review;
+  const { product, owners, period, quarters, notApplicable, charts } = review;
   const quarter = quarterName(period);
-  const asked = (await searchParams).chart;
+  const { chart: asked, again } = await searchParams;
   const chosen = charts.find(({ metric }) => metric === asked);
   const chart = chosen ?? charts[0];
   const addressOf = (quarter: string, metric = chosen?.metric) =>
@@ -60,22 +60,27 @@ export default async function ReviewPage({
           />
         </div>
         <Completeness review={review} />
-        <Approval review={review} again={"again" in (await searchParams)} />
+        <Approval review={review} again={again !== undefined} />
         <Figures review={review} />
         {notApplicable.length > 0 && (
-          <p className="quiet">Not applicable to this product: {notApplicable.join(", ")}</p>
+          <p className="quiet">
+            Not applicable to this product:{" "}
+            {notApplicable
+              .map(({ name, wasSent }) =>
+                wasSent ? `${name} (but months or days were sent)` : name,
+              )
+              .join(", ")}
+          </p>
         )}
         {chart && (
-          <MonthlyChart
-            name={chart.name}
-            months={chart.months}
+          <Chart
+            chart={chart}
             options={charts.map(({ name, metric }) => ({
               name,
               address: addressOf(quarter, metric),
             }))}
           />
         )}
-        {months.length > 0 && <Months review={review} />}
       </main>
     </>
   );
@@ -127,20 +132,28 @@ function Figures({ review: { period, quarterBefore, rows } }: { review: Review }
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ name, before, figure, required }) => (
-            <tr key={name}>
-              <th scope="row">{name}</th>
+          {rows.map(({ metric, name, before, figure, required, setting }) => (
+            <tr key={metric}>
+              <th scope="row">
+                {name}{" "}
+                {setting === "not applicable" && (
+                  <span className="badge unexpected">Not applicable</span>
+                )}
+              </th>
               <td className="number chosen">
                 {figure.value !== undefined && <strong>{writeNumber(figure.value)}</strong>}
                 {figure.value === undefined && required && <span className="missing">Missing</span>}
-                {figure.value === undefined && !required && "Not available yet"}
+                {figure.value === undefined && setting === "desired" && "Not available yet"}
               </td>
               {quarterBefore && (
                 <td className="number quiet">{writeChange(figure.value, before)}</td>
               )}
               <td className="short">{figure.source}</td>
               <td className="short quiet">{figure.receivedOn && writeDay(figure.receivedOn)}</td>
-              <td className="quiet">{figure.explanation}</td>
+              <td className="quiet">
+                {figure.explanation}
+                {setting === "not applicable" && ", but marked as not applicable to this product"}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -148,39 +161,3 @@ function Figures({ review: { period, quarterBefore, rows } }: { review: Review }
     </div>
   );
 }
-
-function Months({ review: { period, months } }: { review: Review }) {
-  return (
-    <section>
-      <h2>Per month</h2>
-      <div className="table">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Metric</th>
-              {monthsOf(period).map((month) => (
-                <th scope="col" className="number" key={month.firstDay}>
-                  {monthName(month, "long")}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {months.map(({ name, months }) => (
-              <tr key={name}>
-                <th scope="row">{name}</th>
-                {months.map(({ month, value }) => (
-                  <td className="number" key={month.firstDay}>
-                    {writeOrDash(value)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
-const writeOrDash = (value: number | undefined) => (value === undefined ? "–" : writeNumber(value));

@@ -2,7 +2,7 @@ import type { Pool, PoolClient } from "pg";
 import { transaction } from "@/database/database";
 import type { Period } from "@/periods/period";
 import type { Sender } from "@/products/access";
-import { sameFigures, type Figures } from "./figures";
+import { sameFigures, type Figures, type Settings } from "./figures";
 import type { Sent } from "./quarter";
 
 /**
@@ -70,7 +70,7 @@ export async function currentFigures(
  * for each of these products. Without weeks, because those are never added up.
  */
 export async function figuresBetween(
-  database: Pool,
+  database: Pool | PoolClient,
   productIds: number[],
   from: Period,
   until: Period,
@@ -115,11 +115,9 @@ export async function firstDays(database: Pool, productIds: number[]) {
   return new Map(rows.map(({ productId, day }) => [productId, day]));
 }
 
-type Setting = "desired" | "not applicable";
-
-/** For each of these products, the metrics that it doesn't have to send, and why. */
-export async function metricSettings(database: Pool, productIds: number[]) {
-  const { rows } = await database.query<{ productId: number; settings: Record<string, Setting> }>(
+/** The settings of each of these products that has any. */
+export async function metricSettings(database: Pool | PoolClient, productIds: number[]) {
+  const { rows } = await database.query<{ productId: number; settings: Settings }>(
     `select product_id as "productId", json_object_agg(metric, setting) as settings
     from metric_settings
     where product_id = any($1)

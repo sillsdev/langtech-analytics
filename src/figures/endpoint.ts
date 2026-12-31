@@ -1,10 +1,11 @@
 import type { Pool } from "pg";
 import { readText } from "@/api/body";
 import { json, problem } from "@/api/responses";
-import { hasEnded, parsePeriod, periodAddress, quarterOfEnd, type Period } from "@/periods/period";
+import { snapshot } from "@/database/database";
+import { hasEnded, parsePeriod, periodAddress, type Period } from "@/periods/period";
 import { checkAccess, refuseToken, type Sender } from "@/products/access";
 import { approvalStates, type ApprovalState } from "./approval";
-import { parseFigures, type Figures } from "./figures";
+import { parseFigures } from "./figures";
 import { currentFigures, storeFigures } from "./storage";
 
 /** The parts of `/v1/products/{product}/figures/{kind}/{period}`. */
@@ -41,7 +42,7 @@ export async function putFigures(
 
   const done = await storeFigures(database, access.sender, read.period, sent.figures);
   if (!done) return refuseToken();
-  return stored(database, access.sender, address.product, read.period, sent.figures);
+  return showFigures(database, access.sender, address.product, read.period);
 }
 
 /** A product reads back the figures that count now for a period. */
@@ -56,10 +57,7 @@ export async function getFigures(
   const read = parsePeriod(address.kind, address.period);
   if ("problem" in read) return problem(400, read.problem);
 
-  const figures = await currentFigures(database, access.sender.productId, read.period);
-  return figures
-    ? stored(database, access.sender, address.product, read.period, figures)
-    : problem(404, "There are no figures for this period.");
+  return showFigures(database, access.sender, address.product, read.period);
 }
 
 const statusNames: Record<ApprovalState["status"], string> = {
@@ -70,17 +68,23 @@ const statusNames: Record<ApprovalState["status"], string> = {
   "department approved": "department_approved",
 };
 
-async function stored(
+/** Answers with the figures that count now for a period. */
+async function showFigures(
   database: Pool,
   { productId }: Sender,
   product: string,
   period: Period,
-  metrics: Figures,
 ): Promise<Response> {
-  const quarter = (await approvalStates(database, [productId]))
-    .get(productId)
-    ?.get(quarterOfEnd(period).firstDay);
-  const status = statusNames[quarter?.status ?? "draft"];
+  // At one moment, or the status could be about other figures than the ones in the answer.
+  const { metrics, state } = await snapshot(database, async (client) => ({
+    metrics: await currentFigures(client, productId, period),
+    state:
+      period.kind === "quarter"
+        ? (await approvalStates(client, [productId], period)).get(productId)
+        : undefined,
+  }));
+  if (!metrics) return problem(404, "There are no figures for this period.");
+  const status = state && statusNames[state.status];
   return json(200, { product, period: periodAddress(period), status, metrics });
 }
 

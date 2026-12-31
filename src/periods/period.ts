@@ -65,10 +65,6 @@ export const moveQuarter = (quarter: Period, quarters: number): Period => ({
   firstDay: monthsLater(quarter.firstDay, quarters * 3),
 });
 
-/** The quarter in which a period ends. Only a week can end in another quarter than it starts in. */
-export const quarterOfEnd = (period: Period) =>
-  quarterOf(new Date(startOfNext(period).getTime() - 1));
-
 /** The last quarter that ended, which is the one to review. */
 export const lastEndedQuarter = (now: Date) => moveQuarter(quarterOf(now), -1);
 
@@ -120,9 +116,9 @@ export function quarterName(quarter: Period): string {
   return `FY${year}Q${String(date.getUTCMonth() / 3 + 1)}`;
 }
 
-/** The name of a month, such as October or Oct. */
-export const monthName = ({ firstDay }: Period, length: "long" | "short") =>
-  startOf(firstDay).toLocaleString("en", { month: length, timeZone: "UTC" });
+/** The name of a month, such as October. */
+export const monthName = ({ firstDay }: Period) =>
+  startOf(firstDay).toLocaleString("en", { month: "long", timeZone: "UTC" });
 
 function startOfNext({ kind, firstDay }: Period): Date {
   const date = startOf(firstDay);

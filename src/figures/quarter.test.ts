@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { daysOf, parsePeriod, periodAddress, type Period } from "@/periods/period";
 import type { Figures } from "./figures";
-import { monthValue, quarterFigure, type Sent } from "./quarter";
+import { changedFigures, quarterFigure, type Sent } from "./quarter";
 
 function period(address: string): Period {
   const [kind = "", text = ""] = address.split("/");
@@ -140,17 +140,66 @@ describe("a missing figure says", () => {
   });
 });
 
-describe("the figure of a month", () => {
-  const month = period("month/2026-11");
-  const days = everyDayOf("month/2026-11", { new_projects: 1, active_users: 40 });
+describe("the average of monthly active users", () => {
+  const average = (all: Sent[]) => quarterFigure("average_monthly_active_users", quarter, all);
 
-  it("is the one that was sent for it", () => {
-    expect(monthValue("active_users", month, [october, november, ...days])).toBe(44);
+  it("is worked out from the three months, and rounded to a whole number", () => {
+    const late = sent("month/2026-11", { active_users: 45 }, { receivedOn: "2027-02-01" });
+
+    expect(average([october, late, december])).toEqual({
+      value: 42,
+      source: "API",
+      receivedOn: "2027-02-01",
+      explanation: "Average of the months: 40, 45, 42",
+    });
+    expect(average([october, sent("month/2026-11", { active_users: 46 }), december]).value).toBe(
+      43,
+    );
   });
 
-  it("is otherwise the sum of all its days, when they can be added up", () => {
-    expect(monthValue("new_projects", month, days)).toBe(30);
-    expect(monthValue("new_projects", month, days.slice(1))).toBeUndefined();
-    expect(monthValue("active_users", month, days)).toBeUndefined();
+  it.each([
+    ["one month", [october, december], "November was not sent"],
+    ["two months", [october], "November and December were not sent"],
+    ["every month", [sent("quarter/FY27Q1", { active_users: 90 })], "No months were sent"],
+    [
+      "a month of which only the days were sent",
+      [october, ...everyDayOf("month/2026-11", { active_users: 40 }), december],
+      "November was not sent",
+    ],
+  ])("is empty without %s", (_, all, explanation) => {
+    expect(average(all)).toEqual({ explanation });
+  });
+});
+
+describe("the figures of a quarter that changed", () => {
+  const months = [october, november, december];
+  const changed = (after: Sent[]) =>
+    changedFigures(quarter, months, after).map(({ name, before, after }) => [name, before, after]);
+
+  it("are the ones with another value, new ones and ones that are gone", () => {
+    const after = [
+      sent("month/2026-10", { active_users: 43 }),
+      november,
+      december,
+      sent("quarter/FY27Q1", { languages: 12 }),
+    ];
+
+    expect(changed(after)).toEqual([
+      ["Average monthly active users", 42, 43],
+      ["New projects", 12, undefined],
+      ["Languages", undefined, 12],
+    ]);
+  });
+
+  it("don't include a total that is the same in another way", () => {
+    const quarterItself = sent("quarter/FY27Q1", { new_projects: 12 });
+    const others = [
+      sent("month/2026-10", { new_projects: 4, active_users: 42 }),
+      sent("month/2026-11", { new_projects: 4, active_users: 42 }),
+      december,
+    ];
+
+    expect(changed([...months, quarterItself])).toEqual([]);
+    expect(changed(others)).toEqual([]);
   });
 });

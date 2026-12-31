@@ -1,5 +1,12 @@
 import { daysOf, monthName, monthsOf, periodAddress, type Period } from "@/periods/period";
-import { metricDetails, type Figures, type Metric } from "./figures";
+import {
+  metricDetails,
+  monthlyAverage,
+  quarterMetrics,
+  type Figures,
+  type Metric,
+  type QuarterMetric,
+} from "./figures";
 
 /** What counts now for one period. */
 export interface Sent {
@@ -21,11 +28,25 @@ interface QuarterFigure {
 }
 
 /**
+ * The figures of a quarter that differ: another value, a new figure, or one that is gone. This decides
+ * whether an approval still counts, so the way in which we got a figure doesn't matter.
+ */
+export const changedFigures = (quarter: Period, before: Sent[], after: Sent[]) =>
+  quarterMetrics
+    .map((metric) => ({
+      name: metricDetails[metric].name,
+      before: quarterFigure(metric, quarter, before).value,
+      after: quarterFigure(metric, quarter, after).value,
+    }))
+    .filter(({ before, after }) => before !== after);
+
+/**
  * The figure of a quarter: the one that was sent for it, or else the sum of its months. A month that
  * was not sent is the sum of its days. We only add up when nothing is missing, and never weeks, because
  * a week can fall in two months.
  */
-export function quarterFigure(metric: Metric, quarter: Period, all: Sent[]): QuarterFigure {
+export function quarterFigure(metric: QuarterMetric, quarter: Period, all: Sent[]): QuarterFigure {
+  if (metric === monthlyAverage) return averageOfMonths(quarter, all);
   const figures = figuresOf(metric, all);
   const own = figures([quarter])[0];
   if (own) return { ...own, explanation: "Sent for the quarter" };
@@ -54,17 +75,27 @@ export function quarterFigure(metric: Metric, quarter: Period, all: Sent[]): Qua
   const totals = months.map(({ parts }) => sum(parts));
   return {
     value: sum(parts),
-    source: [...new Set(parts.map(({ source }) => source))].join(", "),
-    receivedOn: newest(parts),
+    ...originOf(parts),
     explanation: `Added up: ${totals.join(" + ")}`,
   };
 }
 
-/** The figure of a month: the one that was sent for it, or else the sum of all its days. */
-export function monthValue(metric: Metric, month: Period, all: Sent[]): number | undefined {
-  const { sent, parts } = readMonth(figuresOf(metric, all), month);
-  const counted = metricDetails[metric].addsUp ? parts : sent;
-  return counted.length > 0 ? sum(counted) : undefined;
+/** The average of the monthly active users, only when all three months were sent. */
+function averageOfMonths(quarter: Period, all: Sent[]): QuarterFigure {
+  const figures = figuresOf("active_users", all);
+  const months = monthsOf(quarter);
+  const sent = figures(months);
+  if (sent.length === 0) return { explanation: "No months were sent" };
+
+  const missing = months.filter((month) => figures([month]).length === 0);
+  if (missing.length > 0) {
+    return { explanation: notSent(missing.map(monthName)) };
+  }
+  return {
+    value: Math.round(sum(sent) / sent.length),
+    ...originOf(sent),
+    explanation: `Average of the months: ${sent.map(({ value }) => value).join(", ")}`,
+  };
 }
 
 /** What was sent for a month and for its days. */
@@ -74,7 +105,7 @@ function readMonth(figures: ReturnType<typeof figuresOf>, month: Period) {
   const dayCount = daysOf(month).length;
   const allDays = days.length === dayCount ? days : [];
   return {
-    name: monthName(month, "long"),
+    name: monthName(month),
     sent,
     days,
     dayCount,
@@ -104,17 +135,24 @@ function whatIsMissing(months: { name: string; days: unknown[]; dayCount: number
     return `${name} is not complete: ${count === 1 ? "1 day was" : `${String(count)} days were`} not sent`;
   });
   if (without.length > 0) {
-    sentences.unshift(`${without.join(" and ")} ${without.length === 1 ? "was" : "were"} not sent`);
+    sentences.unshift(notSent(without));
   }
   return sentences.join(". ");
 }
 
-/** Days are written as 2027-01-04, so that the last one in the alphabet is also the newest. */
-const newest = (figures: { receivedOn: string }[]) =>
-  figures
-    .map(({ receivedOn }) => receivedOn)
-    .toSorted()
-    .at(-1) ?? "";
+const notSent = (months: string[]) =>
+  `${months.join(" and ")} ${months.length === 1 ? "was" : "were"} not sent`;
+
+/** Every source of these figures, and the day on which the newest arrived. */
+const originOf = (figures: { source: string; receivedOn: string }[]) => ({
+  source: [...new Set(figures.map(({ source }) => source))].join(", "),
+  // Days are written as 2027-01-04, so that the last one in the alphabet is also the newest.
+  receivedOn:
+    figures
+      .map(({ receivedOn }) => receivedOn)
+      .toSorted()
+      .at(-1) ?? "",
+});
 
 const sum = (figures: { value: number }[]) =>
   figures.reduce((total, { value }) => total + value, 0);

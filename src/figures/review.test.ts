@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { testDatabase } from "@/database/testing";
 import { addPerson, giveRole } from "@/people/people";
 import type { Role } from "@/people/permissions";
-import { parsePeriod } from "@/periods/period";
+import { parsePeriod, quarterName } from "@/periods/period";
 import { addProduct, checkToken, createToken, listProducts } from "@/products/products";
 import type { Figures } from "./figures";
 import { loadOverview, loadReview } from "./review";
@@ -125,7 +125,7 @@ describe("a metric without a figure", () => {
 
     expect(found?.missing).toHaveLength(8);
     expect(found?.missing).toContain("Active users");
-    expect(found?.notApplicable).toEqual(["Downloads"]);
+    expect(found?.notApplicable).toEqual([{ name: "Downloads", wasSent: false }]);
     expect(await row("Active users")).toMatchObject({ required: true });
     expect(await row("Languages")).toMatchObject({ required: false });
     expect(await row("Downloads")).toBeUndefined();
@@ -138,12 +138,32 @@ describe("a metric without a figure", () => {
   });
 });
 
-it("a figure is shown when it was sent, also when it is not applicable", async () => {
-  await setMetric("downloads", "not applicable");
-  await send("maple", "quarter/FY27Q1", { downloads: 7 });
+describe("a metric that is not applicable but was sent", () => {
+  it("is shown with its setting", async () => {
+    await setMetric("downloads", "not applicable");
+    await send("maple", "quarter/FY27Q1", { downloads: 7 });
 
-  expect((await row("Downloads"))?.figure.value).toBe(7);
-  expect((await review())?.notApplicable).toEqual([]);
+    expect(await row("Downloads")).toMatchObject({
+      setting: "not applicable",
+      figure: { value: 7 },
+    });
+    expect((await review())?.notApplicable).toEqual([]);
+  });
+
+  it("is pointed out when it gives no figure for the quarter", async () => {
+    await setMetric("languages", "not applicable");
+    await setMetric("downloads", "not applicable");
+    await setMetric("releases", "not applicable");
+    await send("maple", "month/2026-10", { languages: 7 });
+    await send("maple", "day/2026-12-31", { downloads: 0 });
+    await send("maple", "month/2026-09", { releases: 1 }); // In the quarter before.
+
+    expect((await review())?.notApplicable).toEqual([
+      { name: "Languages", wasSent: true },
+      { name: "Downloads", wasSent: true },
+      { name: "Releases", wasSent: false },
+    ]);
+  });
 });
 
 it("a quarter that still runs is marked", async () => {
@@ -178,57 +198,90 @@ it("the first quarter has none to compare with", async () => {
   expect((await review())?.quarterBefore).toBe("FY26Q4");
 });
 
-describe("the months", () => {
-  it("of the quarter are shown for every metric that has one", async () => {
-    await send("maple", "month/2026-10", { new_projects: 3, active_users: 40 });
-    await send("maple", "month/2026-12", { new_projects: 4 });
-    await send("maple", "month/2026-09", { releases: 1 });
+describe("the average of monthly active users", () => {
+  const name = "Average monthly active users";
+  const sendMonths = async (...values: number[]) => {
+    for (const [index, active_users] of values.entries()) {
+      await send("maple", `month/2026-${String(10 + index)}`, { active_users });
+    }
+  };
 
-    const shown = (await review())?.months.map(({ name, months }) => [
-      name,
-      ...months.map(({ value }) => value),
+  it("comes after active users", async () => {
+    await sendMonths(40, 44, 42);
+
+    const rows = (await review())?.rows;
+    expect(rows?.slice(0, 2).map(({ name }) => name)).toEqual(["Active users", name]);
+    expect(rows?.[1]?.figure.value).toBe(42);
+  });
+
+  it("is never a missing required figure", async () => {
+    await sendMonths(40, 44);
+
+    expect(await row(name)).toMatchObject({
+      required: false,
+      figure: { explanation: "December was not sent" },
+    });
+    expect((await review())?.missing).toHaveLength(10);
+    const overview = await loadOverview(database, { roles: approver, quarter: "FY27Q1", now });
+    expect(overview?.products.at(-1)).toMatchObject({ name: "Maple", required: 10, found: 0 });
+  });
+
+  it("is shown when it has a value, also when active users is not applicable", async () => {
+    await setMetric("active_users", "not applicable");
+    await sendMonths(40, 44);
+    expect(await row(name)).toBeUndefined();
+    expect((await review())?.notApplicable).toEqual([{ name: "Active users", wasSent: true }]);
+
+    await sendMonths(40, 44, 42);
+    expect(await row(name)).toMatchObject({ setting: "not applicable", figure: { value: 42 } });
+  });
+});
+
+describe("the chart", () => {
+  const charts = async () =>
+    (await review())?.charts.map(({ metric, quarters }) => [
+      metric,
+      ...quarters.map(({ quarter, value }) => [quarterName(quarter), value]),
     ]);
-    expect(shown).toEqual([
-      ["Active users", 40, undefined, undefined],
-      ["New projects", 3, undefined, 4],
+
+  it("has the same figures as the table, for the last five quarters", async () => {
+    for (const [index, quarter] of ["FY25Q4", "FY26Q1", "FY26Q2", "FY26Q3", "FY26Q4"].entries()) {
+      await send("maple", `quarter/${quarter}`, { downloads: index });
+    }
+    for (const month of ["2026-10", "2026-11", "2026-12"]) {
+      await send("maple", `month/${month}`, { downloads: 5 });
+    }
+
+    expect(await charts()).toEqual([
+      ["downloads", ["FY26Q1", 1], ["FY26Q2", 2], ["FY26Q3", 3], ["FY26Q4", 4], ["FY27Q1", 15]],
+    ]);
+    expect((await row("Downloads"))?.figure.value).toBe(15);
+  });
+
+  it("starts with the first quarter that has figures, and keeps a gap after that", async () => {
+    await send("maple", "month/2026-01", { downloads: 7 }); // Not enough for a figure of FY26Q2.
+    await send("maple", "quarter/FY26Q3", { languages: 11 });
+    await send("maple", "quarter/FY27Q1", { languages: 12, releases: 2 });
+
+    expect(await charts()).toEqual([
+      ["languages", ["FY26Q3", 11], ["FY26Q4", undefined], ["FY27Q1", 12]],
+      ["releases", ["FY26Q3", undefined], ["FY26Q4", undefined], ["FY27Q1", 2]],
     ]);
   });
 
-  it("of five quarters are in a chart", async () => {
-    await send("maple", "month/2025-10", { active_users: 30 });
-    await send("maple", "month/2026-12", { active_users: 42 });
+  it("starts with active users, and leaves out what is not applicable", async () => {
+    await setMetric("downloads", "not applicable");
+    await send("maple", "quarter/FY26Q3", { downloads: 7 });
+    await send("maple", "quarter/FY26Q4", { releases: 1, active_users: 40 });
 
-    const trend = (await review())?.charts[0]?.months;
-
-    expect(trend).toHaveLength(15);
-    expect(trend?.[0]).toMatchObject({ month: { firstDay: "2025-10-01" }, value: 30 });
-    expect(trend?.[1]?.value).toBeUndefined();
-    expect(trend?.at(-1)).toMatchObject({ month: { firstDay: "2026-12-01" }, value: 42 });
-  });
-
-  it("give a chart for each metric that has one, with active users first", async () => {
-    await send("maple", "month/2026-02", { releases: 1 });
-    await send("maple", "month/2026-12", { downloads: 7, active_users: 42 });
-    await send("maple", "quarter/FY27Q1", { languages: 12 });
-
-    expect((await review())?.charts.map(({ metric }) => metric)).toEqual([
-      "active_users",
-      "downloads",
-      "releases",
+    expect(await charts()).toEqual([
+      ["active_users", ["FY26Q4", 40], ["FY27Q1", undefined]],
+      ["releases", ["FY26Q4", 1], ["FY27Q1", undefined]],
     ]);
   });
 
-  it("start with the first quarter that has figures", async () => {
-    await send("maple", "month/2026-08", { active_users: 40 });
-
-    expect((await review())?.charts[0]?.months.map(({ month }) => month.firstDay)).toEqual([
-      "2026-07-01",
-      "2026-08-01",
-      "2026-09-01",
-      "2026-10-01",
-      "2026-11-01",
-      "2026-12-01",
-    ]);
+  it("is not there without figures", async () => {
+    expect(await charts()).toEqual([]);
   });
 });
 
@@ -261,6 +314,7 @@ describe("the overview of a quarter", () => {
 
   it("shows which products have nothing in this quarter", async () => {
     await send("maple", "quarter/FY26Q4", { releases: 2 });
+    await send("birch", "week/2026-12-21", { releases: 2 }); // No figure of a quarter comes from a week.
 
     expect((await overview())?.products.map(({ status }) => status)).toEqual([
       "nothing received",

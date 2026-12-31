@@ -303,7 +303,7 @@ header form {
   gap: 0.375rem;
 }
 
-.badge:is(.draft, .corrected) {
+.badge:is(.draft, .corrected, .unexpected) {
   background: var(--yellow-wash);
 }
 
@@ -449,11 +449,6 @@ tbody th,
 
 .chart .open rect {
   fill: var(--blue);
-}
-
-/* Larger than the bar, so that it is easy to point at. */
-.chart rect.target {
-  fill: transparent;
 }
 
 .chart text {

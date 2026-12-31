@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { testDatabase } from "@/database/testing";
+import { atEveryMoment, testDatabase } from "@/database/testing";
 import type { Role } from "@/people/permissions";
-import { parsePeriod, type Period } from "@/periods/period";
+import { daysOf, parsePeriod, periodAddress, type Period } from "@/periods/period";
 import { addProduct, checkToken, createToken, listProducts } from "@/products/products";
 import { isLate, reviewUntil } from "./approval";
 import { approveAsDepartment, approveAsOwner } from "./approve";
@@ -37,8 +37,10 @@ async function send(product: string, address: string, figures: Figures) {
   await storeFigures(database, sender, period(address), figures);
 }
 
+const asked = { roles: approver, product: "maple", quarter: "FY27Q1", now };
+
 const review = (roles = approver, product = "maple", quarter = "FY27Q1") =>
-  loadReview(database, { roles, product, quarter, now });
+  loadReview(database, { ...asked, roles, product, quarter });
 
 /** Gives someone these roles and no others. Not with giveRole, because that writes in the log. */
 async function setRoles(email: string, roles: Role[]) {
@@ -60,10 +62,7 @@ async function setRoles(email: string, roles: Role[]) {
 
 /** An approval of what the page shows now. */
 const asShown = async () => ({
-  roles: approver,
-  product: "maple",
-  quarter: "FY27Q1",
-  now,
+  ...asked,
   upTo: (await review())?.approval.newestId ?? 0,
 });
 
@@ -161,31 +160,50 @@ describe("approving a quarter", () => {
     expect((await review())?.approval.status).toBe("draft");
   });
 
+  const languagesOn = (page: Awaited<ReturnType<typeof review>>) =>
+    page?.rows.find(({ name }) => name === "Languages")?.figure.value;
+
   it("never covers figures that arrived while the page was loading", async () => {
     let languages = 12;
-    let arrived = true;
-    // Lets new figures arrive after the first query of the page, then after the second, and so on.
-    for (let moment = 1; arrived; moment++) {
-      arrived = false;
-      let queries = 0;
-      const query = async (text: string, values: unknown[]) => {
-        // eslint-disable-next-line no-restricted-syntax -- Only passes on the queries of the page.
-        const answer = await database.query(text, values);
-        if (++queries === moment) {
-          arrived = true;
-          await send("maple", "quarter/FY27Q1", { languages: ++languages });
-        }
-        return answer;
-      };
-      const busy = Object.assign(Object.create(database) as typeof database, { query });
-      const asked = { roles: approver, product: "maple", quarter: "FY27Q1", now };
+    const arrive = () => send("maple", "quarter/FY27Q1", { languages: ++languages });
+    await atEveryMoment(database, arrive, async (busy) => {
       const shown = await loadReview(busy, asked);
 
-      const value = shown?.rows.find(({ name }) => name === "Languages")?.figure.value;
-      if (value === languages) continue;
+      if (languagesOn(shown) === languages) return;
       expect(await approve({ upTo: shown?.approval.newestId ?? 0 })).toBe("figures changed");
-    }
+    });
   });
+
+  it("never covers other figures than the page showed, also when a change is undone", async () => {
+    const arrive = () => send("maple", "quarter/FY27Q1", { languages: 99 });
+    await atEveryMoment(database, arrive, async (busy) => {
+      const shown = await loadReview(busy, asked);
+      await send("maple", "quarter/FY27Q1", { languages: 12 });
+
+      expect(await approve({ upTo: shown?.approval.newestId ?? 0 })).toBe(
+        languagesOn(shown) === 12 ? "approved" : "figures changed",
+      );
+      await database.query("truncate approvals");
+    });
+  });
+
+  it("still counts when something arrived that changes no figure of the quarter", async () => {
+    const upTo = (await review())?.approval.newestId ?? 0;
+    await send("maple", "week/2026-12-21", { languages: 13 });
+    await send("maple", "month/2026-10", { languages: 13 });
+
+    expect(await approve({ upTo })).toBe("approved");
+    expect(await approveForDepartment({ upTo })).toBe("approved");
+    expect(await status()).toBe("department approved");
+  });
+
+  it.each([NaN, -1, 0, 1.5, 2 ** 31, Infinity])(
+    "is not possible for figures that nobody can have seen: %s",
+    async (upTo) => {
+      expect(await approve({ upTo })).toBe("figures changed");
+      expect(await status()).toBe("draft");
+    },
+  );
 
   it("changes nothing the second time", async () => {
     await approve();
@@ -200,7 +218,7 @@ describe("approving a quarter", () => {
     ["a product that does not exist", { product: "oak" }],
     ["a product without figures", { product: "birch" }],
   ])("is not possible for %s", async (_, change) => {
-    await send("maple", "week/2027-01-04", { releases: 1 }); // In FY27Q2.
+    await send("maple", "day/2027-01-04", { releases: 1 }); // In FY27Q2.
     expect(await approve(change)).toBe("refused");
     expect(await log()).toEqual([]);
   });
@@ -224,15 +242,6 @@ describe("a correction after approval", () => {
     });
   });
 
-  it.each(["day/2026-12-31", "week/2026-12-21", "month/2026-10"])(
-    "also counts for %s",
-    async (address) => {
-      await send("maple", address, { support_tickets: 1 });
-
-      expect((await review())?.approval.status).toBe("corrected");
-    },
-  );
-
   it("does not touch another quarter or product", async () => {
     await send("maple", "quarter/FY26Q4", { languages: 9 });
     // This week starts in the quarter, but ends in the next one.
@@ -253,6 +262,98 @@ describe("a correction after approval", () => {
     await send("maple", "quarter/FY27Q1", { languages: 12, releases: 2 });
 
     expect((await review())?.approval.status).toBe("owner approved");
+  });
+});
+
+describe("an approval covers the figures of the quarter", () => {
+  beforeEach(async () => {
+    await send("maple", "quarter/FY27Q1", { languages: 12 });
+    await send("maple", "month/2026-10", { new_projects: 3, active_users: 40 });
+    await send("maple", "month/2026-11", { new_projects: 5, active_users: 44 });
+    for (const day of daysOf(period("month/2026-12"))) {
+      await send("maple", periodAddress(day), { new_projects: 1 });
+    }
+    await approve();
+    await approveForDepartment();
+  });
+
+  it.each<[string, string, Figures]>([
+    ["a week", "week/2026-12-21", { new_projects: 9 }],
+    ["a day of a month that was sent itself", "day/2026-10-15", { new_projects: 9 }],
+    ["a month of a figure that can't be added up", "month/2026-12", { languages: 9 }],
+    [
+      "the same total for the quarter itself",
+      "quarter/FY27Q1",
+      { languages: 12, new_projects: 39 },
+    ],
+  ])("so %s leaves it alone", async (_, address, figures) => {
+    await send("maple", address, figures);
+
+    expect((await review())?.approval).toMatchObject({
+      status: "department approved",
+      changes: [],
+    });
+  });
+
+  it.each<[string, string, Figures, string[]]>([
+    ["a day", "day/2026-12-31", { new_projects: 2 }, ["New projects"]],
+    ["a month", "month/2026-10", { new_projects: 4, active_users: 40 }, ["New projects"]],
+    [
+      "the last month of an average",
+      "month/2026-12",
+      { active_users: 42 },
+      ["Average monthly active users"],
+    ],
+    [
+      "a figure that is gone and a new one",
+      "quarter/FY27Q1",
+      { releases: 2 },
+      ["Languages", "Releases"],
+    ],
+  ])("so %s that changes one ends it", async (_, address, figures, changed) => {
+    await send("maple", address, figures);
+
+    const approval = (await review())?.approval;
+    expect(approval?.status).toBe("corrected");
+    expect(approval?.changes.map(({ name }) => name)).toEqual(changed);
+  });
+
+  it("so changing a setting neither ends it nor adds a figure to it", async () => {
+    const setting = (value: string) =>
+      database.query("insert into metric_settings values ($1, 'active_users', $2)", [maple, value]);
+    const values = async () =>
+      (await review())?.rows.flatMap(({ name, figure }) =>
+        figure.value === undefined ? [] : [[name, figure.value]],
+      );
+    await setting("not applicable");
+    await send("maple", "month/2026-12", { active_users: 42 });
+    await approve();
+    await approveForDepartment();
+    const approved = await values();
+
+    await database.query("truncate metric_settings");
+
+    expect(await status()).toBe("department approved");
+    expect(await values()).toEqual(approved);
+    expect(approved).toContainEqual(["Average monthly active users", 42]);
+  });
+
+  it("so it still counts when other months give the same total", async () => {
+    await send("maple", "month/2026-10", { new_projects: 4, active_users: 40 });
+    expect(await status()).toBe("corrected");
+    await send("maple", "month/2026-11", { new_projects: 4, active_users: 44 });
+
+    expect(await status()).toBe("department approved");
+  });
+
+  it("so the department approves again after the owner did, also for figures that it approved before", async () => {
+    await send("maple", "quarter/FY27Q1", { languages: 13 });
+    await approve();
+    await send("maple", "quarter/FY27Q1", { languages: 12 });
+    expect(await status()).toBe("corrected");
+
+    await approve();
+    expect(await status()).toBe("owner approved");
   });
 });
 
@@ -313,7 +414,7 @@ describe("the approval of the department", () => {
   it("ends with a correction, until both approvals are given again", async () => {
     await approve();
     await approveForDepartment();
-    await send("maple", "week/2026-12-21", { releases: 1 });
+    await send("maple", "quarter/FY27Q1", { languages: 13 });
     expect(await status()).toBe("corrected");
     expect(await approveForDepartment()).toBe("refused");
 
