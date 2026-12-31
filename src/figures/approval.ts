@@ -33,26 +33,22 @@ export async function approvalStates(
   productIds: number[],
 ): Promise<Map<number, Map<string, ApprovalState>>> {
   const { rows } = await database.query<ApprovalState & { productId: number; quarter: string }>(
-    `with quarters as (
-      select product_id, max(id) as newest_id, date_trunc('quarter',
+    `select
+      product_id as "productId",
+      date_trunc('quarter',
         period_first_day::timestamp + case period_kind when 'week' then interval '6 days' else '0' end
-      )::date as first_day
-      from submissions
-      where product_id = any($1)
-      group by product_id, first_day
-    )
-    select
-      quarters.product_id as "productId", first_day::text as quarter, newest_id as "newestId",
-      max(up_to_submission_id) as "approvedId",
+      )::date::text as quarter,
+      max(id) as "newestId",
+      max(submission_id) as "approvedId",
       case
-        when max(up_to_submission_id) is null then 'draft'
-        when max(up_to_submission_id) < newest_id then 'corrected'
+        when max(submission_id) is null then 'draft'
+        when max(submission_id) < max(id) then 'corrected'
         else 'owner approved'
       end as status
-    from quarters
-    left join approvals
-      on approvals.product_id = quarters.product_id and quarter_first_day = first_day
-    group by quarters.product_id, first_day, newest_id`,
+    from submissions
+    left join approvals on submission_id = id
+    where product_id = any($1)
+    group by product_id, quarter`,
     [productIds],
   );
   const states = new Map<number, Map<string, ApprovalState>>();

@@ -40,11 +40,7 @@ export async function approveAsOwner(database: Pool, approval: Approval): Promis
     if (state?.newestId !== upTo) return "figures changed";
     if (state.status === "owner approved") return "approved";
 
-    await client.query(
-      `insert into approvals (product_id, quarter_first_day, up_to_submission_id)
-      values ($1, $2, $3)`,
-      [product.id, period.firstDay, upTo],
-    );
+    await client.query("insert into approvals (submission_id) values ($1)", [upTo]);
     const name = `${quarterName(period)} of ${product.name} (${product.slug})`;
     await writeLog(client, by, `gave the owner approval for ${name}${withMissing(missing.length)}`);
     return "approved";
