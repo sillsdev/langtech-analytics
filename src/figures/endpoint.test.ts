@@ -329,7 +329,7 @@ describe("the status of a quarter", () => {
     await put(quarter, { metrics: { releases: 1 } });
   });
 
-  it("says how far its approval is, until one of its figures changes", async () => {
+  it("says how far its approval is", async () => {
     expect(await statusOf(await get(quarter))).toBe("draft");
 
     await approveAsOwner(database, { ...(await seen()), acceptsMissing: true });
@@ -340,8 +340,28 @@ describe("the status of a quarter", () => {
     expect(await statusOf(await put(quarter, { metrics: { releases: 1 } }))).toBe(
       "department_approved",
     );
+  });
+
+  it("is a draft again when a figure changes that only the owner approved", async () => {
+    await approveAsOwner(database, { ...(await seen()), acceptsMissing: true });
 
     expect(await statusOf(await put(quarter, { metrics: { releases: 2 } }))).toBe("draft");
+  });
+
+  it("stays when it is final, and a change gives 409", async () => {
+    await approveAsOwner(database, { ...(await seen()), acceptsMissing: true });
+    await approveAsDepartment(database, await seen());
+
+    const refused = await put(quarter, { metrics: { releases: 2 } });
+
+    expect(refused.status).toBe(409);
+    expect(await problemOf(refused)).toBe(
+      "This changes FY26Q4, which is final. Ask an approver to reopen it.",
+    );
+    expect(await (await get(quarter)).json()).toMatchObject({
+      status: "department_approved",
+      metrics: { releases: 1 },
+    });
   });
 
   it("belongs to the figures in the same answer, also when others arrive", async () => {

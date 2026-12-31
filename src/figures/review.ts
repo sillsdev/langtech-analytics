@@ -4,6 +4,7 @@ import { listOwners } from "@/people/people";
 import {
   mayApproveAsDepartment,
   mayApproveAsOwner,
+  mayReopen,
   maySeeFigures,
   type Role,
 } from "@/people/permissions";
@@ -130,8 +131,10 @@ export async function loadReview(
       status,
       newestId: state?.newestId,
       changes: state?.changes ?? [],
+      finalSince: state?.finalSince,
       mayApproveAsOwner: mayApproveAsOwner(roles, product.id),
       mayApproveAsDepartment: mayApproveAsDepartment(roles),
+      mayReopen: mayReopen(roles),
     },
     quarters: quartersSince(product.since, now),
     quarterBefore: isShown(before) ? quarterName(before) : undefined,

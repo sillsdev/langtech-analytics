@@ -2,11 +2,19 @@ import type { Pool } from "pg";
 import { readText } from "@/api/body";
 import { json, problem } from "@/api/responses";
 import { snapshot } from "@/database/database";
-import { hasEnded, parsePeriod, periodAddress, type Period } from "@/periods/period";
+import {
+  hasEnded,
+  parsePeriod,
+  periodAddress,
+  quarterName,
+  quarterOf,
+  type Period,
+} from "@/periods/period";
 import { checkAccess, refuseToken, type Sender } from "@/products/access";
 import { approvalStates, type ApprovalState } from "./approval";
 import { parseFigures } from "./figures";
-import { currentFigures, storeFigures } from "./storage";
+import { currentFigures } from "./storage";
+import { storeFigures } from "./store";
 
 /** The parts of `/v1/products/{product}/figures/{kind}/{period}`. */
 interface Address {
@@ -41,7 +49,11 @@ export async function putFigures(
   if ("problem" in sent) return problem(422, sent.problem);
 
   const done = await storeFigures(database, access.sender, read.period, sent.figures);
-  if (!done) return refuseToken();
+  if (done === "token withdrawn") return refuseToken();
+  if (done === "final") {
+    const quarter = quarterName(quarterOf(new Date(read.period.firstDay)));
+    return problem(409, `This changes ${quarter}, which is final. Ask an approver to reopen it.`);
+  }
   return showFigures(database, access.sender, address.product, read.period);
 }
 

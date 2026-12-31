@@ -22,6 +22,8 @@ export interface ApprovalState {
   status: "draft" | "owner approved" | "department approved" | "corrected";
   /** The newest submission for the quarter. */
   newestId: number;
+  /** When the department approved a quarter that is final. Tells one approval from a later one. */
+  finalSince?: string;
   /** The figures of a corrected quarter that are no longer the ones that were approved. */
   changes: ReturnType<typeof changedFigures>;
 }
@@ -40,12 +42,14 @@ export async function approvalStates(
     newestId: number;
     byOwner: number | null;
     byDepartment: number | null;
+    departmentAt: Date | null;
   }>(
     `select
       product_id as "productId",
       max(id) as "newestId",
       max(submission_id) filter (where level = 'owner') as "byOwner",
-      max(submission_id) filter (where level = 'department') as "byDepartment"
+      max(submission_id) filter (where level = 'department') as "byDepartment",
+      max(approved_at) filter (where level = 'department') as "departmentAt"
     from submissions
     left join approvals on submission_id = id
     where product_id = any($1) and period_kind <> 'week'
@@ -54,7 +58,7 @@ export async function approvalStates(
     [productIds, quarter.firstDay, moveQuarter(quarter, 1).firstDay],
   );
   const states = new Map<number, ApprovalState>();
-  for (const { productId, newestId, byOwner, byDepartment } of rows) {
+  for (const { productId, newestId, byOwner, byDepartment, departmentAt } of rows) {
     if (byOwner === null) {
       states.set(productId, { status: "draft", newestId, changes: [] });
       continue;
@@ -64,7 +68,13 @@ export async function approvalStates(
     const byBoth = byDepartment !== null && byDepartment >= byOwner;
     const approved = byBoth ? "department approved" : "owner approved";
     const status = changes.length > 0 ? "corrected" : approved;
-    states.set(productId, { status, newestId, changes });
+    states.set(productId, {
+      status,
+      newestId,
+      changes,
+      ...(status === "department approved" &&
+        departmentAt && { finalSince: departmentAt.toISOString() }),
+    });
   }
   return states;
 }

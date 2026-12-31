@@ -1,14 +1,19 @@
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { transaction } from "@/database/database";
 import { writeLog } from "@/people/log";
 import { rolesOf } from "@/people/people";
-import { mayApproveAsDepartment, mayApproveAsOwner, type Role } from "@/people/permissions";
-import { quarterName } from "@/periods/period";
-import { approvalStates, changesBetween } from "./approval";
+import {
+  mayApproveAsDepartment,
+  mayApproveAsOwner,
+  mayReopen,
+  type Role,
+} from "@/people/permissions";
+import { moveQuarter, quarterName } from "@/periods/period";
+import { approvalStates, changesBetween, type ApprovalState } from "./approval";
 import { loadReview, type Review } from "./review";
 
-interface Approval {
-  /** The email address of who approves. */
+interface Decision {
+  /** The email address of who decides. */
   by: string;
   /** The roles that this person had when they asked. They are checked again just before storing. */
   roles: Role[];
@@ -16,6 +21,9 @@ interface Approval {
   product: string;
   quarter: string;
   now: Date;
+}
+
+interface Approval extends Decision {
   /** The newest submission that this person saw. */
   upTo: number;
 }
@@ -47,20 +55,13 @@ export async function approveAsDepartment(database: Pool, approval: Approval): P
 function approve(
   database: Pool,
   level: "owner" | "department",
-  { product, period, missing }: Review,
+  review: Review,
   { by, upTo }: Approval,
 ): Promise<Outcome> {
-  return transaction(database, async (client) => {
-    // New figures wait for this, so that nobody approves something that they didn't see.
-    await client.query("select from products where id = $1 for update", [product.id]);
-
-    // Again, because someone can lose their role while this waits.
-    const roles = await rolesOf(client, by);
-    const mayApprove =
-      level === "owner" ? mayApproveAsOwner(roles, product.id) : mayApproveAsDepartment(roles);
-    if (!mayApprove) return "refused";
-
-    const state = (await approvalStates(client, [product.id], period)).get(product.id);
+  const { product, period, missing } = review;
+  const mayApprove = (roles: Role[]) =>
+    level === "owner" ? mayApproveAsOwner(roles, product.id) : mayApproveAsDepartment(roles);
+  return decide(database, review, by, mayApprove, async (client, state) => {
     const wasSeen = state && Number.isInteger(upTo) && upTo > 0 && upTo <= state.newestId;
     if (!wasSeen) return "figures changed";
     const changes = await changesBetween(client, product.id, period, upTo, state.newestId);
@@ -74,15 +75,70 @@ function approve(
       state.newestId,
       level,
     ]);
-    const name = `${quarterName(period)} of ${product.name} (${product.slug})`;
-    await writeLog(
-      client,
-      by,
-      `gave the ${level} approval for ${name}${withMissing(missing.length)}`,
-    );
+    const action = `gave the ${level} approval for ${nameOf(review)}${withMissing(missing.length)}`;
+    await writeLog(client, by, action);
     return "approved";
   });
 }
+
+/**
+ * Lets the figures of a final quarter change again. Both approvals end, also when no new figures arrive.
+ * The log keeps who gave them.
+ */
+export async function reopen(
+  database: Pool,
+  request: Decision & {
+    /** Why, for the log. */
+    reason: string;
+    /** Which approval by the department this person saw. */
+    finalSince: string;
+  },
+): Promise<"reopened" | "refused" | "reason refused" | "not final"> {
+  const review = await loadReview(database, request);
+  if (!review?.approval.mayReopen) return "refused";
+  const reason = request.reason.trim();
+  if (!isReason(reason)) return "reason refused";
+
+  const { product, period } = review;
+  return decide(database, review, request.by, mayReopen, async (client, state) => {
+    // Someone else can have reopened it, and it can even be approved again since.
+    if (!state?.finalSince || state.finalSince !== request.finalSince) return "not final";
+
+    await client.query(
+      `delete from approvals using submissions
+      where submission_id = id and product_id = $1
+        and period_first_day >= $2 and period_first_day < $3`,
+      [product.id, period.firstDay, moveQuarter(period, 1).firstDay],
+    );
+    await writeLog(client, request.by, `reopened ${nameOf(review)}: ${reason}`);
+    return "reopened";
+  });
+}
+
+/** One line, so that nobody can make it look like more than one line of the log. */
+const isReason = (text: string) => /^[^\p{Cc}\p{Zl}\p{Zp}]{1,500}$/u.test(text);
+
+/** Decides about a quarter while nothing else can change it, when this person may do so at that moment. */
+function decide<Result>(
+  database: Pool,
+  { product, period }: Review,
+  by: string,
+  mayDecide: (roles: Role[]) => boolean,
+  decision: (client: PoolClient, state: ApprovalState | undefined) => Promise<Result>,
+): Promise<Result | "refused"> {
+  return transaction(database, async (client) => {
+    // New figures and other decisions wait for this, so that nobody decides about something that they
+    // didn't see.
+    await client.query("select from products where id = $1 for update", [product.id]);
+
+    // The roles again, because someone can lose theirs while this waits.
+    if (!mayDecide(await rolesOf(client, by))) return "refused";
+    return decision(client, (await approvalStates(client, [product.id], period)).get(product.id));
+  });
+}
+
+const nameOf = ({ product, period }: Review) =>
+  `${quarterName(period)} of ${product.name} (${product.slug})`;
 
 const withMissing = (count: number) =>
   count === 0 ? "" : `, with ${String(count)} required figure${count === 1 ? "" : "s"} missing`;

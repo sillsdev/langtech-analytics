@@ -23,12 +23,18 @@ beforeAll(async () => {
   token = await createToken(database, "scriptureforge");
 });
 
-function send(method: "PUT" | "GET", change: Partial<typeof valid>, body?: string, bearer = token) {
+function send(
+  method: "PUT" | "GET",
+  change: Partial<typeof valid>,
+  body?: string,
+  bearer = token,
+  now = new Date("2026-11-05T12:00:00Z"),
+) {
   const headers = { Authorization: `Bearer ${bearer}` };
   const request = new Request("https://analytics.example", { method, headers, body: body ?? null });
   const address = { ...valid, ...change };
   return method === "PUT"
-    ? putFigures(request, address, database, new Date("2026-11-05T12:00:00Z"))
+    ? putFigures(request, address, database, now)
     : getFigures(request, address, database);
 }
 
@@ -72,6 +78,17 @@ describe("every response in the description", () => {
       400: () => send("PUT", { period: "2026-11" }, good),
       401: () => send("PUT", {}, good, "wrong"),
       403: () => send("PUT", { product: "fieldworks" }, good),
+      409: async () => {
+        const quarter = { kind: "quarter", period: "FY27Q1" };
+        const later = new Date("2027-01-10T12:00:00Z");
+        await send("PUT", quarter, good, token, later);
+        await database.query(
+          `insert into approvals (submission_id, level)
+          select id, level from submissions, unnest(array['owner', 'department']) as level
+          where period_kind = 'quarter'`,
+        );
+        return send("PUT", quarter, '{ "metrics": { "downloads": 1 } }', token, later);
+      },
       413: () => send("PUT", {}, " ".repeat(16 * 1024 + 1)),
       422: () => send("PUT", {}, '{ "metrics": { "downloads": -1 } }'),
     },

@@ -60,7 +60,7 @@ export default async function ReviewPage({
           />
         </div>
         <Completeness review={review} />
-        <Approval review={review} again={again !== undefined} />
+        <Approval review={review} again={again} />
         <Figures review={review} />
         {notApplicable.length > 0 && (
           <p className="quiet">
