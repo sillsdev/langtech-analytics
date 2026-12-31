@@ -85,7 +85,7 @@ const List = ({ products }: { products: Products }) => (
         <tr>
           <th scope="col">Product</th>
           <th scope="col">Owner</th>
-          <th scope="col">Figures last arrived</th>
+          <th scope="col">Last new figures</th>
         </tr>
       </thead>
       <tbody>
