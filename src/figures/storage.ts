@@ -74,6 +74,16 @@ export async function firstDays(database: Pool, productIds: number[]) {
   return new Map(rows.map(({ productId, day }) => [productId, day]));
 }
 
+/** The day on which new or changed figures last arrived, for each product that has any. */
+export async function lastArrivals(database: Pool) {
+  const { rows } = await database.query<{ productId: number; day: string }>(
+    `select product_id as "productId", (max(received_at) at time zone 'UTC')::date::text as day
+    from submissions
+    group by product_id`,
+  );
+  return new Map(rows.map(({ productId, day }) => [productId, day]));
+}
+
 /** The settings of each of these products that has any. */
 export async function metricSettings(database: Pool | PoolClient, productIds: number[]) {
   const { rows } = await database.query<{ productId: number; settings: Settings }>(

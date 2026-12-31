@@ -40,7 +40,7 @@ export default async function ProductDashboardPage({
 
   return (
     <>
-      <Header signedIn={{ name: person, current: "Dashboard" }} />
+      <Header signedIn={{ name: person, roles, current: "Dashboard" }} />
       <main>
         <div className="title">
           <h1>{product.name}</h1>
@@ -56,7 +56,7 @@ export default async function ProductDashboardPage({
         <section className="panel">
           <div className="title">
             <h2>{title}</h2>
-            <div className="menus">
+            <div className="row">
               <Menu
                 label="Metric"
                 chosen={name}

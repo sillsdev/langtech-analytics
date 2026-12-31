@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { maySeeFigures, type Role } from "@/people/permissions";
 
 export async function addProduct(database: Pool, product: { slug: string; name: string }) {
@@ -9,7 +9,7 @@ export async function addProduct(database: Pool, product: { slug: string; name: 
   ]);
 }
 
-interface Product {
+export interface Product {
   id: number;
   slug: string;
   name: string;
@@ -22,22 +22,35 @@ export async function listProducts(database: Pool): Promise<Product[]> {
   return rows;
 }
 
+export async function findProduct(database: Pool, slug: string): Promise<Product | undefined> {
+  const { rows } = await database.query<Product>(
+    "select id, slug, name from products where slug = $1",
+    [slug],
+  );
+  return rows[0];
+}
+
 /** The products whose figures someone with these roles may see. */
 export const listVisibleProducts = async (database: Pool, roles: Role[]) =>
   (await listProducts(database)).filter(({ id }) => maySeeFigures(roles, id));
 
-/**
- * Makes a token that lets its holder send and read the figures of one product. It can't be shown
- * again.
- */
-export async function createToken(database: Pool, slug: string): Promise<string> {
+interface NewToken {
+  /** The number in the list of tokens. */
+  id: number;
+  /** The token itself, which can't be shown again. */
+  token: string;
+}
+
+/** Makes a token that lets its holder send and read the figures of one product. */
+export async function createToken(database: Pool | PoolClient, slug: string): Promise<NewToken> {
   const token = `lta_${randomBytes(32).toString("base64url")}`;
-  const { rowCount } = await database.query(
-    "insert into product_tokens (product_id, hash) select id, $2 from products where slug = $1",
+  const { rows } = await database.query<{ id: number }>(
+    `insert into product_tokens (product_id, hash) select id, $2 from products where slug = $1
+    returning id`,
     [slug, hashOf(token)],
   );
-  if (rowCount === 0) throw noProduct(slug);
-  return token;
+  if (!rows[0]) throw new Error(`There is no product ${slug}.`);
+  return { id: rows[0].id, token };
 }
 
 interface Token {
@@ -60,30 +73,28 @@ export async function checkToken(database: Pool, token: string): Promise<Token |
   return rows[0];
 }
 
-interface ListedToken {
+export interface ListedToken {
   id: number;
   created_at: Date;
   last_used_at: Date | null;
   withdrawn_at: Date | null;
 }
 
-export async function listTokens(database: Pool, slug: string): Promise<ListedToken[]> {
-  const { rows: products } = await database.query<{ id: number }>(
-    "select id from products where slug = $1",
-    [slug],
-  );
-  if (!products[0]) throw noProduct(slug);
+export async function listTokens(
+  database: Pool | PoolClient,
+  productId: number,
+): Promise<ListedToken[]> {
   const { rows } = await database.query<ListedToken>(
     `select id, created_at, last_used_at, withdrawn_at
     from product_tokens
     where product_id = $1
     order by id`,
-    [products[0].id],
+    [productId],
   );
   return rows;
 }
 
-export async function withdrawToken(database: Pool, id: number) {
+export async function withdrawToken(database: Pool | PoolClient, id: number) {
   const { rowCount } = await database.query(
     "update product_tokens set withdrawn_at = now() where id = $1 and withdrawn_at is null",
     [id],
@@ -93,5 +104,3 @@ export async function withdrawToken(database: Pool, id: number) {
 
 // A plain hash is enough: nobody can guess 32 random bytes, unlike a password.
 const hashOf = (token: string) => createHash("sha256").update(token).digest("hex");
-
-const noProduct = (slug: string) => new Error(`There is no product ${slug}.`);

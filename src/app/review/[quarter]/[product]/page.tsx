@@ -4,13 +4,13 @@ import { notFound } from "next/navigation";
 import { writeChange, writeDay, writeNumber, writeQuarter } from "@/app/format";
 import { Header } from "@/app/header";
 import { Menu } from "@/app/menu";
+import { Notice } from "@/app/notice";
 import { Status } from "@/app/status";
 import { database } from "@/database/database";
 import { sentMetric } from "@/figures/figures";
 import { loadReview, type Review } from "@/figures/review";
 import { requirePerson } from "@/people/sign-in";
 import { quarterName } from "@/periods/period";
-import { Notice } from "../../notice";
 import { Approval } from "./approval";
 import { Chart } from "./chart";
 
@@ -36,7 +36,7 @@ export default async function ReviewPage({
 
   return (
     <>
-      <Header signedIn={{ name, current: "Review" }} />
+      <Header signedIn={{ name, roles, current: "Review" }} />
       <main>
         <nav aria-label="Breadcrumb" className="breadcrumb">
           <Link href={`/review/${quarter}`}>← Review</Link>
@@ -53,7 +53,7 @@ export default async function ReviewPage({
             </h1>
             <p className="quiet">Owner: {owners.join(", ") || "nobody yet"}</p>
           </div>
-          <div className="menus">
+          <div className="row">
             <Link
               className="button"
               href={`/dashboard/${product.slug}?${ofMonths ? `metric=${ofMonths}&` : ""}per=months`}

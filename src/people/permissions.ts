@@ -30,5 +30,9 @@ export const mayApproveAsDepartment = (roles: Role[]) =>
 /** Whether someone may let figures change that the department approved. */
 export const mayReopen = (roles: Role[]) => roles.some(({ role }) => role === "approver");
 
+/** Whether someone may say which metrics a product has to send. */
+export const mayChangeSettings = (roles: Role[]) =>
+  roles.some(({ role }) => role === "administrator" || role === "approver");
+
 /** Whether someone may manage roles, products and tokens. */
 export const mayManage = (roles: Role[]) => roles.some(({ role }) => role === "administrator");

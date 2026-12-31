@@ -54,10 +54,18 @@ export const metricDetails: Record<QuarterMetric, Details> = {
 /** The figures of one product in one period. A metric that isn't here is missing, which is not 0. */
 export type Figures = Partial<Record<Metric, number>>;
 
-/** The metrics that a product doesn't have to send, and why. */
-export type Settings = Partial<Record<Metric, "desired" | "not applicable">>;
+/** Desired: we would like it, but the product may not be able to measure it yet. */
+export const settings = ["required", "desired", "not applicable"] as const;
 
-const isMetric = (name: string): name is Metric => metrics.some((metric) => metric === name);
+export type Setting = (typeof settings)[number];
+
+/** The metrics that a product doesn't have to send, and why. */
+export type Settings = Partial<Record<Metric, Exclude<Setting, "required">>>;
+
+export const isSetting = (text: string): text is Setting =>
+  settings.some((setting) => setting === text);
+
+export const isMetric = (name: string): name is Metric => metrics.some((metric) => metric === name);
 
 /** Reads the body of a request, such as `{ "metrics": { "active_users": 42 } }`. */
 export function parseFigures(body: unknown): { figures: Figures } | { problem: string } {

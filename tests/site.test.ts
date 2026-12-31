@@ -51,11 +51,14 @@ describe("the built site", () => {
     expect(nonceOf(first)).not.toBe(nonceOf(second));
   });
 
-  it.each(["/", "/dashboard/maple"])("does not let %s be stored", async (path) => {
-    const response = await fetch(address + path, { redirect: "manual" });
+  it.each(["/", "/dashboard/maple", "/products/maple"])(
+    "does not let %s be stored",
+    async (path) => {
+      const response = await fetch(address + path, { redirect: "manual" });
 
-    expect(response.headers.get("Cache-Control")).toContain("no-store");
-  });
+      expect(response.headers.get("Cache-Control")).toContain("no-store");
+    },
+  );
 });
 
 describe("signing in to the built site", () => {
@@ -75,6 +78,8 @@ describe("signing in to the built site", () => {
     "/dashboard",
     "/dashboard/maple",
     "/metric-definitions",
+    "/products",
+    "/products/maple",
   ])("is needed for %s", async (path) => {
     const response = await fetch(`${address}${path}`, { redirect: "manual" });
 

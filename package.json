@@ -13,7 +13,6 @@
     "build": "next build",
     "start": "next start",
     "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
-    "products": "tsx --env-file-if-exists=.env scripts/products.ts",
     "people": "tsx --env-file-if-exists=.env scripts/people.ts",
     "example-data": "tsx --env-file-if-exists=.env scripts/example-data.ts",
     "format": "prettier --write .",

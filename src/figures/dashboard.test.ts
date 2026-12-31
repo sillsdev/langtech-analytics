@@ -28,7 +28,7 @@ function period(address: string): Period {
 }
 
 async function send(when: string | Period, figures: Figures, product = "maple") {
-  const token = await checkToken(database, await createToken(database, product));
+  const token = await checkToken(database, (await createToken(database, product)).token);
   if (!token) throw new Error(`There is no token for ${product}.`);
   const sender = { productId: token.productId, tokenId: token.id };
   await storeFigures(database, sender, typeof when === "string" ? period(when) : when, figures);
