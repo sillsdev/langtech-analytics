@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { database } from "@/database/database";
 import { isAverage } from "@/figures/figures";
 import { loadDefinitions } from "@/figures/manage-metrics";
@@ -14,18 +15,32 @@ export const metadata: Metadata = { title: "Metric definitions" };
 
 const empty = { product: "", apiName: "", name: "", counts: "", about: "Product", addsUp: "yes" };
 
-export default async function MetricDefinitionsPage() {
+export default async function MetricDefinitionsPage({
+  searchParams,
+}: PageProps<"/metric-definitions">) {
   const { name, roles } = await requirePerson(database());
   const metrics = await loadDefinitions(database(), roles);
   const isManager = mayManage(roles);
+  const products = isManager ? await listVisibleProducts(database(), roles) : [];
+  // The page of a product links to the form with that product chosen.
+  const { product: chosen = "" } = await searchParams;
+  const isKnown = chosen === "" || products.some(({ slug }) => slug === chosen);
+  if (isManager && (typeof chosen !== "string" || !isKnown)) notFound();
 
   return (
     <>
       <Header signedIn={{ name, roles, current: "Metric definitions" }} />
       <main>
-        <div>
-          <h1>Metric definitions</h1>
-          <p className="quiet">Every figure is a whole number, for one product in one period.</p>
+        <div className="title">
+          <div>
+            <h1>Metric definitions</h1>
+            <p className="quiet">Every figure is a whole number, for one product in one period.</p>
+          </div>
+          {isManager && (
+            <a className="button" href="#add">
+              Add a metric
+            </a>
+          )}
         </div>
         <div className="table">
           <table>
@@ -71,16 +86,16 @@ export default async function MetricDefinitionsPage() {
           Someone who is active in three months is still one user in the quarter.
         </p>
         {isManager && (
-          <section className="panel">
+          <section className="panel" id="add">
             <h2>Add a metric</h2>
             <p>
-              Products can send it at once. It starts as desired: say on the page of a product when
-              it is required there.
+              Products can send it at once. It starts as desired. When it is required, say so on the
+              page of the <Link href="/products">product</Link>.
             </p>
             <MetricForm
               save={addMetricAction}
-              start={empty}
-              products={(await listVisibleProducts(database(), roles)).map(({ slug, name }) => ({
+              start={{ ...empty, product: String(chosen) }}
+              products={products.map(({ slug, name }) => ({
                 slug,
                 name,
               }))}
