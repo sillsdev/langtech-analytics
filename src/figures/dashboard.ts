@@ -1,15 +1,15 @@
 import type { Pool } from "pg";
 import { snapshot } from "@/database/database";
 import type { Role } from "@/people/permissions";
-import { monthOf, moveMonth, moveQuarter, quarterOf, type Period } from "@/periods/period";
+import { monthsOf, moveQuarter, quarterOf, type Period } from "@/periods/period";
 import { listVisibleProducts } from "@/products/products";
 import { approvalStates, type Status } from "./approval";
-import { metricDetails, monthlyAverage, quarterMetrics } from "./figures";
+import { metricDetails, monthlyAverage, quarterMetrics, sentMetric } from "./figures";
 import { monthFigure, quarterFigure } from "./quarter";
 import { figuresBetween, metricSettings } from "./storage";
 
 const maxQuarters = 8;
-const maxMonths = 24;
+const maxMonths = maxQuarters * 3;
 const kinds = ["quarters", "months"] as const;
 
 /** What someone with these roles asks to see, as it was typed in the address. */
@@ -46,9 +46,10 @@ export async function loadDashboard(
   if (!per) return undefined;
   if (per === "months" && askedMetric === monthlyAverage) return undefined;
 
-  // One more than we show, for the period that still runs.
-  const quarters = lastOnes(maxQuarters + 1, quarterOf(now), moveQuarter);
-  const months = lastOnes(maxMonths + 1, monthOf(now), moveMonth);
+  // One quarter more than we show, because the last one still runs.
+  const quarters = Array.from({ length: maxQuarters + 1 }, (_, index) =>
+    moveQuarter(quarterOf(now), index - maxQuarters),
+  );
   // At one moment, or a quarter could show a figure with the status of another one.
   const { sent, states, settings } = await snapshot(database, async (client) => {
     const from = moveQuarter(quarterOf(now), -maxQuarters);
@@ -65,34 +66,35 @@ export async function loadDashboard(
     };
   });
 
-  const all = quarterMetrics.map((metric) => ({
-    metric,
-    name: metricDetails[metric].name,
-    quarters: shownOf(
-      quarters.map((period) => ({
-        period,
-        value: quarterFigure(metric, period, sent).value,
-        status: states.get(period.firstDay),
-      })),
-      maxQuarters,
-    ),
-    months:
-      metric === monthlyAverage
-        ? []
-        : shownOf(
-            months.map((period) => ({
-              period,
-              value: monthFigure(metric, period, sent),
-              status: undefined,
-            })),
-            maxMonths,
-          ),
+  const isPerQuarter = per === "quarters";
+  const months = quarters.flatMap(monthsOf).filter(({ firstDay }) => new Date(firstDay) <= now);
+  const firstDayOf = (day: string) =>
+    isPerQuarter ? quarterOf(new Date(day)).firstDay : `${day.slice(0, 7)}-01`;
+  // Only what was sent for a period itself, because searching two years for every figure is slow.
+  const periods = (isPerQuarter ? quarters : months).map((period) => ({
+    period,
+    own: sent.filter((some) => firstDayOf(some.period.firstDay) === period.firstDay),
   }));
+  const available = quarterMetrics
+    .filter((metric) => isPerQuarter || metric !== monthlyAverage)
+    .map((metric) => ({
+      metric,
+      name: metricDetails[metric].name,
+      periods: shownOf(
+        periods.map(({ period, own }) => ({
+          period,
+          value: isPerQuarter
+            ? quarterFigure(metric, period, own).value
+            : monthFigure(sentMetric(metric), period, own),
+          status: states.get(period.firstDay),
+        })),
+        isPerQuarter ? maxQuarters : maxMonths,
+      ),
+    }));
   const chosen =
-    all.find(({ metric }) => metric === askedMetric) ??
-    all.find((metric) => metric[per].length > 0) ??
-    all.find(({ quarters, months }) => quarters.length + months.length > 0) ??
-    all[0];
+    available.find(({ metric }) => metric === askedMetric) ??
+    available.find(({ periods }) => periods.length > 0) ??
+    available[0];
   if (!chosen) return undefined;
 
   return {
@@ -101,29 +103,15 @@ export async function loadDashboard(
     per,
     metric: chosen.metric,
     name: chosen.name,
-    isNotApplicable:
-      settings[chosen.metric === monthlyAverage ? "active_users" : chosen.metric] ===
-      "not applicable",
-    periods: chosen[per],
-    metrics: all
-      .filter(
-        (found) =>
-          found === chosen ||
-          (found.quarters.length + found.months.length > 0 &&
-            !(per === "months" && found.metric === monthlyAverage)),
-      )
+    isNotApplicable: settings[sentMetric(chosen.metric)] === "not applicable",
+    periods: chosen.periods,
+    metrics: available
+      .filter((found) => found === chosen || found.periods.length > 0)
       .map(({ metric, name }) => ({ metric, name })),
   };
 }
 
 export type Dashboard = NonNullable<Awaited<ReturnType<typeof loadDashboard>>>;
-
-/** So many periods up to and including this one, oldest first. */
-const lastOnes = (
-  count: number,
-  last: Period,
-  move: (period: Period, by: number) => Period,
-): Period[] => Array.from({ length: count }, (_, index) => move(last, index + 1 - count));
 
 /**
  * The newest of these periods, from the first one with a figure. The last one still runs, so it is only

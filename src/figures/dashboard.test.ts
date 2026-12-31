@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { atEveryMoment, testDatabase } from "@/database/testing";
 import type { Role } from "@/people/permissions";
-import { daysOf, moveMonth, moveQuarter, parsePeriod, type Period } from "@/periods/period";
+import { daysOf, monthsOf, moveQuarter, parsePeriod, type Period } from "@/periods/period";
 import { addProduct, checkToken, createToken, listProducts } from "@/products/products";
 import { loadDashboard } from "./dashboard";
 import type { Figures } from "./figures";
@@ -176,7 +176,7 @@ describe("the months", () => {
     await send("month/2026-12", { active_users: 40 });
 
     expect((await dashboard({ per: "months" }))?.periods).toEqual([
-      { period: period("month/2026-12"), value: 40, status: undefined },
+      { period: period("month/2026-12"), value: 40 },
     ]);
   });
 
@@ -210,13 +210,14 @@ describe("the months", () => {
   });
 
   it("are the last 24, and the one that still runs only when it has a figure", async () => {
-    for (let back = 1; back <= 25; back++) {
-      await send(moveMonth(period("month/2027-01"), -back), { releases: 100 - back });
-    }
+    const quarters = Array.from({ length: 9 }, (_, back) =>
+      moveQuarter(period("quarter/FY27Q1"), -back),
+    );
+    for (const month of quarters.flatMap(monthsOf)) await send(month, { releases: 5 });
     const before = await values({ per: "months" });
     expect(before).toHaveLength(24);
-    expect(before?.[0]).toEqual(["2025-01-01", 76]);
-    expect(before?.at(-1)).toEqual(["2026-12-01", 99]);
+    expect(before?.[0]).toEqual(["2025-01-01", 5]);
+    expect(before?.at(-1)).toEqual(["2026-12-01", 5]);
 
     await send("month/2027-01", { releases: 100 });
     const after = await values({ per: "months" });
@@ -229,13 +230,13 @@ describe("the metrics to choose from", () => {
   const names = async (per: string) =>
     (await dashboard({ per }))?.metrics.map(({ metric }) => metric);
 
-  it("are the ones with a figure, for a quarter or for a month", async () => {
+  it("are the ones with a figure for these periods", async () => {
     await send("quarter/FY27Q1", { languages: 12 });
     await send("month/2026-10", { active_projects: 3 });
     await send("quarter/FY27Q1", { downloads: 9 }, "birch");
 
-    expect(await names("quarters")).toEqual(["active_projects", "languages"]);
-    expect(await names("months")).toEqual(["active_projects", "languages"]);
+    expect(await names("quarters")).toEqual(["languages"]);
+    expect(await names("months")).toEqual(["active_projects"]);
   });
 
   it("have the average of the months only per quarter", async () => {
@@ -243,7 +244,7 @@ describe("the metrics to choose from", () => {
       await send(`month/${month}`, { active_users: 40 });
     }
 
-    expect(await names("quarters")).toEqual(["active_users", "average_monthly_active_users"]);
+    expect(await names("quarters")).toEqual(["average_monthly_active_users"]);
     expect(await names("months")).toEqual(["active_users"]);
   });
 
@@ -281,5 +282,15 @@ describe("the metrics to choose from", () => {
 
     expect((await dashboard({ metric: "downloads" }))?.isNotApplicable).toBe(true);
     expect((await dashboard({ metric: "languages" }))?.isNotApplicable).toBe(false);
+  });
+
+  it("say so for the average too, when active users are not applicable", async () => {
+    await database.query(
+      "insert into metric_settings values ($1, 'active_users', 'not applicable')",
+      [maple],
+    );
+
+    const average = await dashboard({ metric: "average_monthly_active_users" });
+    expect(average?.isNotApplicable).toBe(true);
   });
 });

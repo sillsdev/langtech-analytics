@@ -479,11 +479,11 @@ tbody th,
   fill: var(--blue-soft);
 }
 
-.chart .strong rect {
+.chart :is(.open, .department) rect {
   fill: var(--blue);
 }
 
-.chart .draft rect {
+.chart :is(.draft, .corrected) rect {
   fill: var(--blue-wash-light);
   stroke: var(--blue);
   stroke-width: 1.5;

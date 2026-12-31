@@ -25,7 +25,7 @@ export function Chart({ chart: { name, quarters }, options }: Props) {
           name: quarterName(quarter),
           axis: [quarterName(quarter)],
           value,
-          look: index === quarters.length - 1 ? "strong" : undefined,
+          look: index === quarters.length - 1 ? "open" : undefined,
         }))}
       />
     </section>

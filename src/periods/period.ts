@@ -65,18 +65,6 @@ export const moveQuarter = (quarter: Period, quarters: number): Period => ({
   firstDay: monthsLater(quarter.firstDay, quarters * 3),
 });
 
-/** The month that this moment falls in. */
-export const monthOf = (date: Date): Period => ({
-  kind: "month",
-  firstDay: `${dayOf(date).slice(0, 7)}-01`,
-});
-
-/** The month that many months later, or earlier when the number is negative. */
-export const moveMonth = (month: Period, months: number): Period => ({
-  kind: "month",
-  firstDay: monthsLater(month.firstDay, months),
-});
-
 /** The last quarter that ended, which is the one to review. */
 export const lastEndedQuarter = (now: Date) => moveQuarter(quarterOf(now), -1);
 

@@ -51,8 +51,8 @@ describe("the built site", () => {
     expect(nonceOf(first)).not.toBe(nonceOf(second));
   });
 
-  it("does not let pages be stored", async () => {
-    const response = await fetch(address);
+  it.each(["/", "/dashboard/maple"])("does not let %s be stored", async (path) => {
+    const response = await fetch(address + path, { redirect: "manual" });
 
     expect(response.headers.get("Cache-Control")).toContain("no-store");
   });

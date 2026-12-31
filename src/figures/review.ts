@@ -23,6 +23,7 @@ import {
   metrics,
   monthlyAverage,
   quarterMetrics,
+  sentMetric,
   type Metric,
   type QuarterMetric,
 } from "./figures";
@@ -104,7 +105,7 @@ export async function loadReview(
   const status: Status = state?.status ?? "nothing received";
 
   const rows = quarterMetrics.map((metric) => {
-    const set = settings[metric === monthlyAverage ? "active_users" : metric];
+    const set = settings[sentMetric(metric)];
     // Nobody waits for an average, so it is never "desired".
     const setting = metric === monthlyAverage && set === "desired" ? undefined : set;
     return {

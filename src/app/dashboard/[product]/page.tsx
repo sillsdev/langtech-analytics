@@ -104,12 +104,7 @@ function barOf({ period, value, status }: Shown, index: number): Bar {
       name: quarterName(period),
       axis: [quarterName(period), ...words],
       value,
-      look:
-        status === "department approved"
-          ? "strong"
-          : status === "owner approved"
-            ? undefined
-            : "draft",
+      look: status,
     };
   }
   const month = monthName(period);

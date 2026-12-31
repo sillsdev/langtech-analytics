@@ -6,7 +6,7 @@ import { Header } from "@/app/header";
 import { Menu } from "@/app/menu";
 import { Status } from "@/app/status";
 import { database } from "@/database/database";
-import { metricDetails, monthlyAverage } from "@/figures/figures";
+import { metricDetails, sentMetric } from "@/figures/figures";
 import { loadReview, type Review } from "@/figures/review";
 import { requirePerson } from "@/people/sign-in";
 import { quarterName } from "@/periods/period";
@@ -30,7 +30,7 @@ export default async function ReviewPage({
   const chosen = charts.find(({ metric }) => metric === asked);
   const chart = chosen ?? charts[0];
   // An average has no months of its own, so this leads to the months that it comes from.
-  const ofMonths = chart?.metric === monthlyAverage ? "active_users" : chart?.metric;
+  const ofMonths = chart && sentMetric(chart.metric);
   const addressOf = (quarter: string, metric = chosen?.metric) =>
     `/review/${quarter}/${product.slug}${metric ? `?chart=${metric}` : ""}`;
 
