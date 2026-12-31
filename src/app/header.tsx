@@ -16,10 +16,12 @@ interface SignedIn {
 export function Header({ signedIn }: { signedIn?: SignedIn }) {
   return (
     <header>
-      {/* eslint-disable-next-line @next/next/no-img-element -- The image of Next.js adds an inline
+      <Link href="/" className="home">
+        {/* eslint-disable-next-line @next/next/no-img-element -- The image of Next.js adds an inline
           style, which our content security policy blocks. */}
-      <img src="/sil-logo.svg" alt="SIL" width={84} height={50} />
-      <span className="site-name">LangTech Analytics</span>
+        <img src="/sil-logo.svg" alt="SIL" width={84} height={50} />
+        <span className="site-name">LangTech Analytics</span>
+      </Link>
       {signedIn && (
         <>
           <nav aria-label="Main">

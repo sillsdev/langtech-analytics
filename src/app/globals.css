@@ -157,6 +157,14 @@ header {
   background: var(--surface);
 }
 
+.home {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  color: inherit;
+  text-decoration: none;
+}
+
 /* The image has some of the empty space around the logo in it. SIL asks for a quarter of its height. */
 header img {
   margin: 0.3125rem 0;
