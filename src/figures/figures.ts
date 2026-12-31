@@ -15,80 +15,25 @@ export type Metric = (typeof metrics)[number];
 
 interface Details {
   name: string;
-  /** What it counts, in the same words as in `openapi.json`. */
-  definition: string;
-  /** What the metric tells something about. */
+  /** What the metric tells us about. */
   about: "Product" | "Projects" | "Users";
-  /**
-   * Whether the figures of shorter periods add up to a longer one. Someone who is active in three months
-   * is still one user in the quarter.
-   */
+  /** Whether the figures of shorter periods add up to a longer one. */
   addsUp: boolean;
 }
 
+/** How people read a metric. What it counts is in `openapi.json`, for the products that send it. */
 export const metricDetails: Record<Metric, Details> = {
-  active_users: {
-    name: "Active users",
-    definition:
-      "People who used the product at least once. Signed-in users where possible, otherwise an approximation, such as the number of devices.",
-    about: "Users",
-    addsUp: false,
-  },
-  active_projects: {
-    name: "Active projects",
-    definition:
-      "Projects with at least one meaningful event. A product without projects counts languages.",
-    about: "Projects",
-    addsUp: false,
-  },
-  new_projects: {
-    name: "New projects",
-    definition: "Projects created.",
-    about: "Projects",
-    addsUp: true,
-  },
-  user_countries: {
-    name: "User countries",
-    definition: "Different countries where users are.",
-    about: "Users",
-    addsUp: false,
-  },
-  languages: {
-    name: "Languages",
-    definition: "Different project languages worked on, not the language of the screens.",
-    about: "Projects",
-    addsUp: false,
-  },
-  downloads: {
-    name: "Downloads",
-    definition: "Downloads of the product.",
-    about: "Product",
-    addsUp: true,
-  },
-  installs: {
-    name: "Installs",
-    definition: "First runs on a device.",
-    about: "Users",
-    addsUp: true,
-  },
-  releases: {
-    name: "Releases",
-    definition: "Releases of any type: stable, beta and alpha.",
-    about: "Product",
-    addsUp: true,
-  },
-  support_tickets: {
-    name: "Support tickets",
-    definition: "New support requests, without internal development issues.",
-    about: "Product",
-    addsUp: true,
-  },
-  community_topics: {
-    name: "Community topics",
-    definition: "New support topics started by the community.",
-    about: "Product",
-    addsUp: true,
-  },
+  // Someone who is active in three months is still one user in the quarter.
+  active_users: { name: "Active users", about: "Users", addsUp: false },
+  active_projects: { name: "Active projects", about: "Projects", addsUp: false },
+  new_projects: { name: "New projects", about: "Projects", addsUp: true },
+  user_countries: { name: "User countries", about: "Users", addsUp: false },
+  languages: { name: "Languages", about: "Projects", addsUp: false },
+  downloads: { name: "Downloads", about: "Product", addsUp: true },
+  installs: { name: "Installs", about: "Users", addsUp: true },
+  releases: { name: "Releases", about: "Product", addsUp: true },
+  support_tickets: { name: "Support tickets", about: "Product", addsUp: true },
+  community_topics: { name: "Community topics", about: "Product", addsUp: true },
 };
 
 /** The figures of one product in one period. A metric that isn't here is missing, which is not 0. */

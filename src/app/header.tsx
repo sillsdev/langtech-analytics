@@ -23,6 +23,7 @@ export function Header({ signedIn }: { signedIn?: SignedIn }) {
       {signedIn && (
         <>
           <nav aria-label="Main">
+            {/* Current is "true" and not "page", because Review is also current on the pages below it. */}
             {Object.entries(pages).map(([page, address]) => (
               <Link
                 key={page}

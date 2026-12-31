@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { testDatabase } from "@/database/testing";
 import { getFigures, putFigures } from "@/figures/endpoint";
-import { metricDetails, metrics } from "@/figures/figures";
+import { metrics } from "@/figures/figures";
 import { parsePeriod } from "@/periods/period";
 import { addProduct, createToken } from "@/products/products";
 import api from "../../openapi.json";
@@ -52,13 +52,6 @@ it("describes every endpoint and nothing else", async () => {
 
 it("names the metrics that the API accepts", () => {
   expect(Object.keys(schemas.Metrics.properties)).toEqual([...metrics]);
-});
-
-it("explains each metric in the same words as the page about metrics", () => {
-  for (const metric of metrics) {
-    const { description } = schemas.Metrics.properties[metric];
-    expect(description, metric).toBe(metricDetails[metric].definition);
-  }
 });
 
 it("shows periods that the API accepts", () => {

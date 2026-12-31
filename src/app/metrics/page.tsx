@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import { database } from "@/database/database";
 import { metricDetails, metrics } from "@/figures/figures";
 import { requirePerson } from "@/people/sign-in";
+import api from "../../../openapi.json";
 import { Header } from "../header";
 
 export const metadata: Metadata = { title: "Metrics" };
+
+const definitions = api.components.schemas.Metrics.properties;
 
 export default async function MetricsPage() {
   const { name } = await requirePerson(database());
@@ -34,11 +37,11 @@ export default async function MetricsPage() {
             </thead>
             <tbody>
               {metrics.map((metric) => {
-                const { name, definition, about, addsUp } = metricDetails[metric];
+                const { name, about, addsUp } = metricDetails[metric];
                 return (
                   <tr key={metric}>
                     <th scope="row">{name}</th>
-                    <td>{definition}</td>
+                    <td>{definitions[metric].description}</td>
                     <td className="short">{about}</td>
                     <td className="short">{addsUp ? "Yes" : "No"}</td>
                     <td className="short">
@@ -51,8 +54,8 @@ export default async function MetricsPage() {
           </table>
         </div>
         <p>
-          When months don’t add up, the product sends a figure for the quarter as well. Someone who
-          is active in three months is still one user in the quarter.
+          When months don’t add up, the product has to send a figure for the quarter as well.
+          Someone who is active in three months is still one user in the quarter.
         </p>
       </main>
     </>
