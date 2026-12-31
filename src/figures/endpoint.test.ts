@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { testDatabase } from "@/database/testing";
+import { addPerson, giveRole } from "@/people/people";
 import { addProduct, createToken, listTokens, withdrawToken } from "@/products/products";
 import { approveAsDepartment, approveAsOwner } from "./approve";
 import { getFigures, putFigures } from "./endpoint";
@@ -309,8 +310,9 @@ describe("the status of figures", () => {
   // Starts in FY26Q4, but ends in the quarter after it.
   const outside = "week/2026-09-28";
   const by = "petra@example.org";
+  const role = { role: "approver" as const };
   const asked = {
-    roles: [{ role: "approver" as const }],
+    roles: [role],
     product: "maple",
     quarter: "FY26Q4",
     now,
@@ -319,7 +321,10 @@ describe("the status of figures", () => {
   const statusOf = async (response: Response) =>
     ((await response.json()) as { status: string }).status;
 
+  beforeAll(() => addPerson(database, { by: "test", email: by, name: "Petra" }));
+
   beforeEach(async () => {
+    await giveRole(database, { by: "test", email: by, role });
     for (const period of ["quarter/FY26Q4", inside, outside]) {
       await put(`maple/${period}`, { metrics: { releases: 1 } });
     }

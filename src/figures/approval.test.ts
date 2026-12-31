@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { testDatabase } from "@/database/testing";
 import type { Role } from "@/people/permissions";
 import { parsePeriod, type Period } from "@/periods/period";
@@ -40,6 +40,24 @@ async function send(product: string, address: string, figures: Figures) {
 const review = (roles = approver, product = "maple", quarter = "FY27Q1") =>
   loadReview(database, { roles, product, quarter, now });
 
+/** Gives someone these roles and no others. Not with giveRole, because that writes in the log. */
+async function setRoles(email: string, roles: Role[]) {
+  await database.query("insert into people (email, name) values ($1, $1) on conflict do nothing", [
+    email,
+  ]);
+  await database.query(
+    "delete from roles where person_id = (select id from people where email = $1)",
+    [email],
+  );
+  for (const role of roles) {
+    await database.query(
+      `insert into roles (person_id, role, product_id)
+      select id, $2, $3 from people where email = $1`,
+      [email, role.role, "productId" in role ? role.productId : null],
+    );
+  }
+}
+
 /** An approval of what the page shows now. */
 const asShown = async () => ({
   roles: approver,
@@ -51,16 +69,19 @@ const asShown = async () => ({
 
 /** Approves as owner what the page shows now, unless the test says otherwise. */
 async function approve(change: Partial<Parameters<typeof approveAsOwner>[1]> = {}) {
-  const approval = { ...(await asShown()), by: "owen@example.org", acceptsMissing: true };
-  return approveAsOwner(database, { ...approval, ...change });
+  const shown = { ...(await asShown()), by: "owen@example.org", acceptsMissing: true };
+  const approval = { ...shown, ...change };
+  await setRoles(approval.by, approval.roles);
+  return approveAsOwner(database, approval);
 }
 
 /** The same for the department. */
 async function approveForDepartment(
   change: Partial<Parameters<typeof approveAsDepartment>[1]> = {},
 ) {
-  const approval = { ...(await asShown()), by: "petra@example.org" };
-  return approveAsDepartment(database, { ...approval, ...change });
+  const approval = { ...(await asShown()), by: "petra@example.org", ...change };
+  await setRoles(approval.by, approval.roles);
+  return approveAsDepartment(database, approval);
 }
 
 const status = async () => (await review())?.approval.status;
@@ -95,6 +116,7 @@ describe("approving a quarter", () => {
       [{ role: "owner", productId: maple + 1 }],
     ] satisfies Role[][]) {
       expect(await approve({ roles })).toBe("refused");
+      expect(await approve({ roles, acceptsMissing: false })).toBe("refused");
     }
     expect((await review())?.approval.status).toBe("draft");
     expect(await log()).toEqual([]);
@@ -326,6 +348,44 @@ it("an approval by the owner shows nothing to someone without a role for the pro
     const overview = await loadOverview(database, { roles, quarter: "FY27Q1", now });
     expect(overview?.products.filter(({ name }) => name === "Maple")).toEqual([]);
   }
+});
+
+it("someone who lost their role after they opened the page can no longer approve", async () => {
+  await send("maple", "quarter/FY27Q1", { languages: 12 });
+  const petra = { ...(await asShown()), by: "petra@example.org" };
+
+  await setRoles(petra.by, []);
+  expect(await approveAsOwner(database, { ...petra, acceptsMissing: true })).toBe("refused");
+  expect(await status()).toBe("draft");
+
+  await approve();
+  await setRoles(petra.by, [{ role: "owner", productId: maple }]);
+  expect(await approveAsDepartment(database, petra)).toBe("refused");
+  expect(await status()).toBe("owner approved");
+});
+
+it("someone who loses their role while their approval waits can no longer approve", async () => {
+  await send("maple", "quarter/FY27Q1", { languages: 12 });
+  const petra = { ...(await asShown()), by: "petra@example.org", acceptsMissing: true };
+  await setRoles(petra.by, approver);
+  const holder = await database.connect();
+  await holder.query("begin");
+  await holder.query("select from products where id = $1 for update", [maple]);
+
+  const outcome = approveAsOwner(database, petra);
+  await vi.waitFor(async () => {
+    const { rowCount } = await database.query(
+      `select from pg_stat_activity
+      where datname = current_database() and wait_event_type = 'Lock'`,
+    );
+    expect(rowCount).toBe(1);
+  });
+  await setRoles(petra.by, []);
+  await holder.query("commit");
+  holder.release();
+
+  expect(await outcome).toBe("refused");
+  expect(await status()).toBe("draft");
 });
 
 describe("the time to review", () => {

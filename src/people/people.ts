@@ -52,7 +52,7 @@ export async function findPerson(
 }
 
 /** The roles that someone has now. Someone we don't know has none. */
-export async function rolesOf(database: Pool, email: string): Promise<Role[]> {
+export async function rolesOf(database: Pool | PoolClient, email: string): Promise<Role[]> {
   const { rows } = await database.query<{ role: Role }>(
     `select json_strip_nulls(json_build_object('role', role, 'productId', product_id)) as role
     from roles join people on people.id = roles.person_id
