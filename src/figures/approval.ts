@@ -17,10 +17,10 @@ export type Status = ApprovalState["status"] | "nothing received";
 
 export interface ApprovalState {
   /** Corrected: it was approved, but newer figures arrived since. */
-  status: "draft" | "owner approved" | "corrected";
+  status: "draft" | "owner approved" | "department approved" | "corrected";
   /** The newest submission for the quarter. */
   newestId: number;
-  /** The newest submission that was ever approved. */
+  /** The newest submission that an owner ever approved. */
   approvedId: number | null;
 }
 
@@ -33,22 +33,29 @@ export async function approvalStates(
   productIds: number[],
 ): Promise<Map<number, Map<string, ApprovalState>>> {
   const { rows } = await database.query<ApprovalState & { productId: number; quarter: string }>(
-    `select
-      product_id as "productId",
-      date_trunc('quarter',
-        period_first_day::timestamp + case period_kind when 'week' then interval '6 days' else '0' end
-      )::date::text as quarter,
-      max(id) as "newestId",
-      max(submission_id) as "approvedId",
+    `with quarters as (
+      select
+        product_id,
+        date_trunc('quarter',
+          period_first_day::timestamp + case period_kind when 'week' then interval '6 days' else '0' end
+        )::date::text as quarter,
+        max(id) as newest_id,
+        max(submission_id) filter (where level = 'owner') as by_owner,
+        max(submission_id) filter (where level = 'department') as by_department
+      from submissions
+      left join approvals on submission_id = id
+      where product_id = any($1)
+      group by product_id, quarter
+    )
+    select
+      product_id as "productId", quarter, newest_id as "newestId", by_owner as "approvedId",
       case
-        when max(submission_id) is null then 'draft'
-        when max(submission_id) < max(id) then 'corrected'
+        when by_owner is null then 'draft'
+        when by_owner < newest_id then 'corrected'
+        when by_department = newest_id then 'department approved'
         else 'owner approved'
       end as status
-    from submissions
-    left join approvals on submission_id = id
-    where product_id = any($1)
-    group by product_id, quarter`,
+    from quarters`,
     [productIds],
   );
   const states = new Map<number, Map<string, ApprovalState>>();

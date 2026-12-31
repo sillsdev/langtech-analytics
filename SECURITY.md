@@ -7,7 +7,7 @@ Please don't open a public issue. Report it privately through
 
 ## How we protect the system
 
-This is the design. Sign-in, and approval for use outside the organization, are still being built.
+This is the design. Sign-in is still being built.
 
 - Every page and endpoint is closed, unless its code says who may use it.
 - Staff sign in with their organization's account. The server checks their role on every request,

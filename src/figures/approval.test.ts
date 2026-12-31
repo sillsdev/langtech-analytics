@@ -4,7 +4,7 @@ import type { Role } from "@/people/permissions";
 import { parsePeriod, type Period } from "@/periods/period";
 import { addProduct, checkToken, createToken, listProducts } from "@/products/products";
 import { isLate, reviewUntil } from "./approval";
-import { approveAsOwner } from "./approve";
+import { approveAsDepartment, approveAsOwner } from "./approve";
 import type { Figures } from "./figures";
 import { loadOverview, loadReview } from "./review";
 import { storeFigures } from "./storage";
@@ -40,20 +40,30 @@ async function send(product: string, address: string, figures: Figures) {
 const review = (roles = approver, product = "maple", quarter = "FY27Q1") =>
   loadReview(database, { roles, product, quarter, now });
 
-/** Approves what the page shows now, unless the test says otherwise. */
+/** An approval of what the page shows now. */
+const asShown = async () => ({
+  roles: approver,
+  product: "maple",
+  quarter: "FY27Q1",
+  now,
+  upTo: (await review())?.approval.newestId ?? 0,
+});
+
+/** Approves as owner what the page shows now, unless the test says otherwise. */
 async function approve(change: Partial<Parameters<typeof approveAsOwner>[1]> = {}) {
-  const shown = await review();
-  return approveAsOwner(database, {
-    by: "owen@example.org",
-    roles: approver,
-    product: "maple",
-    quarter: "FY27Q1",
-    now,
-    upTo: shown?.approval.newestId ?? 0,
-    acceptsMissing: true,
-    ...change,
-  });
+  const approval = { ...(await asShown()), by: "owen@example.org", acceptsMissing: true };
+  return approveAsOwner(database, { ...approval, ...change });
 }
+
+/** The same for the department. */
+async function approveForDepartment(
+  change: Partial<Parameters<typeof approveAsDepartment>[1]> = {},
+) {
+  const approval = { ...(await asShown()), by: "petra@example.org" };
+  return approveAsDepartment(database, { ...approval, ...change });
+}
+
+const status = async () => (await review())?.approval.status;
 
 const log = async () =>
   (await database.query<{ by: string; action: string }>("select by, action from log")).rows;
@@ -224,6 +234,89 @@ describe("a correction after approval", () => {
   });
 });
 
+describe("the approval of the department", () => {
+  beforeEach(async () => {
+    await send("maple", "quarter/FY27Q1", { languages: 12 });
+  });
+
+  it("comes after the one of the owner, and is written down", async () => {
+    expect(await approveForDepartment()).toBe("refused");
+    expect(await status()).toBe("draft");
+
+    await approve();
+    expect(await approveForDepartment()).toBe("approved");
+
+    expect(await status()).toBe("department approved");
+    expect((await log()).at(-1)).toEqual({
+      by: "petra@example.org",
+      action:
+        "gave the department approval for FY27Q1 of Maple (maple), with 9 required figures missing",
+    });
+  });
+
+  it("is only for approvers", async () => {
+    await approve();
+    for (const roles of [
+      staff,
+      [{ role: "administrator" }],
+      [{ role: "member", productId: maple }],
+      [{ role: "owner", productId: maple }],
+    ] satisfies Role[][]) {
+      expect((await review(roles))?.approval.mayApproveAsDepartment ?? false).toBe(false);
+      expect(await approveForDepartment({ roles })).toBe("refused");
+    }
+    expect(await status()).toBe("owner approved");
+  });
+
+  it("is only for the figures that someone saw", async () => {
+    await approve();
+    const upTo = (await review())?.approval.newestId ?? 0;
+    await send("maple", "quarter/FY27Q1", { languages: 13 });
+    await approve();
+
+    expect(await approveForDepartment({ upTo })).toBe("figures changed");
+    expect(await status()).toBe("owner approved");
+  });
+
+  it("changes nothing the second time, also when the owner approves again", async () => {
+    await approve();
+    await approveForDepartment();
+
+    expect(await approveForDepartment()).toBe("approved");
+    expect(await approve()).toBe("approved");
+    expect(await status()).toBe("department approved");
+    expect(await log()).toHaveLength(2);
+  });
+
+  it("ends with a correction, until both approvals are given again", async () => {
+    await approve();
+    await approveForDepartment();
+    await send("maple", "week/2026-12-21", { releases: 1 });
+    expect(await status()).toBe("corrected");
+    expect(await approveForDepartment()).toBe("refused");
+
+    await approve();
+    expect(await status()).toBe("owner approved");
+
+    await approveForDepartment();
+    expect(await status()).toBe("department approved");
+  });
+
+  it("does not count for another quarter or product", async () => {
+    await send("maple", "quarter/FY26Q4", { languages: 11 });
+    await send("birch", "quarter/FY27Q1", { languages: 9 });
+    const quarterBefore = async () => (await review(approver, "maple", "FY26Q4"))?.approval;
+    const birch = async () => (await review(approver, "birch"))?.approval;
+    await approve({ quarter: "FY26Q4", upTo: (await quarterBefore())?.newestId ?? 0 });
+    await approve({ product: "birch", upTo: (await birch())?.newestId ?? 0 });
+    await approve();
+    await approveForDepartment();
+
+    expect((await quarterBefore())?.status).toBe("owner approved");
+    expect((await birch())?.status).toBe("owner approved");
+  });
+});
+
 it("an approval by the owner shows nothing to someone without a role for the product", async () => {
   await send("maple", "quarter/FY27Q1", { languages: 12 });
   await approve();
@@ -245,7 +338,7 @@ describe("the time to review", () => {
   });
 
   // A correction can arrive long after that date, so its owner is not late.
-  it.each(["owner approved", "corrected"] as const)(
+  it.each(["owner approved", "department approved", "corrected"] as const)(
     "no longer counts when a quarter is %s",
     (status) => {
       expect(isLate(quarter, status, new Date("2027-01-22T00:00:00Z"))).toBe(false);

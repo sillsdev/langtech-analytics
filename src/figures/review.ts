@@ -1,6 +1,11 @@
 import type { Pool } from "pg";
 import { listOwners } from "@/people/people";
-import { mayApproveAsOwner, maySeeFigures, type Role } from "@/people/permissions";
+import {
+  mayApproveAsDepartment,
+  mayApproveAsOwner,
+  maySeeFigures,
+  type Role,
+} from "@/people/permissions";
 import {
   hasEnded,
   lastEndedQuarter,
@@ -114,7 +119,8 @@ export async function loadReview(
       status,
       newestId: state?.newestId,
       changes: await changesSinceApproval(database, product.id, period, state, sent),
-      mayApprove: mayApproveAsOwner(roles, product.id),
+      mayApproveAsOwner: mayApproveAsOwner(roles, product.id),
+      mayApproveAsDepartment: mayApproveAsDepartment(roles),
     },
     quarters: quartersSince(product.since, now),
     quarterBefore: isShown(before) ? quarterName(before) : undefined,
@@ -127,6 +133,8 @@ export async function loadReview(
     charts: perMonth(lastFive.filter(isShown).flatMap(monthsOf), sent),
   };
 }
+
+export type Review = NonNullable<Awaited<ReturnType<typeof loadReview>>>;
 
 /** The figures of these months, for every metric that has any. */
 const perMonth = (months: Period[], sent: Sent[]) =>

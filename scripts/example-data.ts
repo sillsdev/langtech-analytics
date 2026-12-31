@@ -2,7 +2,7 @@ import { database } from "@/database/database";
 import { addPerson, giveRole } from "@/people/people";
 import type { Role } from "@/people/permissions";
 import type { Figures } from "@/figures/figures";
-import { approveAsOwner } from "@/figures/approve";
+import { approveAsDepartment, approveAsOwner } from "@/figures/approve";
 import { loadReview } from "@/figures/review";
 import { storeFigures } from "@/figures/storage";
 import {
@@ -113,19 +113,25 @@ for (const month of monthsOf(thisQuarter).filter((month) => hasEnded(month, new 
   });
 }
 
-async function approve(quarter: Period) {
+/** Someone's look at a quarter of Maple, for them to approve. */
+async function look(name: string, role: Role, quarter: Period) {
   const asked = {
-    roles: [{ role: "owner" as const, productId: maple?.id ?? 0 }],
+    roles: [role],
     product: "maple",
     quarter: quarterName(quarter),
     now: new Date(),
   };
   const upTo = (await loadReview(database(), asked))?.approval.newestId ?? 0;
-  const by = "owen@example.org";
-  await approveAsOwner(database(), { ...asked, by, upTo, acceptsMissing: true });
+  return { ...asked, by: `${name}@example.org`, upTo };
 }
 
-for (const quarters of [-3, -2, -1]) await approve(moveQuarter(lastQuarter, quarters));
+const oldest = moveQuarter(lastQuarter, -3);
+const owner: Role = { role: "owner", productId: maple.id };
+for (const quarter of [oldest, moveQuarter(lastQuarter, -2), moveQuarter(lastQuarter, -1)]) {
+  const seen = await look("owen", owner, quarter);
+  await approveAsOwner(database(), { ...seen, acceptsMissing: true });
+}
+await approveAsDepartment(database(), await look("petra", { role: "approver" }, oldest));
 await sendMaple(moveQuarter(lastQuarter, -2), { ...earlierFigures(2), languages: 96 });
 
 await database().query(

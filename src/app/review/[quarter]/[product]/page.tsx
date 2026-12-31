@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { writeChange, writeDay, writeNumber, writeQuarter } from "@/app/format";
 import { Header } from "@/app/header";
 import { database } from "@/database/database";
-import { loadReview } from "@/figures/review";
+import { loadReview, type Review } from "@/figures/review";
 import { requirePerson } from "@/people/sign-in";
 import { monthName, monthsOf, quarterName } from "@/periods/period";
 import { Menu } from "../../menu";
@@ -15,8 +15,6 @@ import { MonthlyChart } from "./monthly-chart";
 
 // Without the name of the product, because this is also the title for people who may not see it.
 export const metadata: Metadata = { title: "Figures of a quarter" };
-
-type Review = NonNullable<Awaited<ReturnType<typeof loadReview>>>;
 
 export default async function ReviewPage({
   params,
