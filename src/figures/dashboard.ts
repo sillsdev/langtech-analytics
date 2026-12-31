@@ -4,9 +4,9 @@ import type { Role } from "@/people/permissions";
 import { monthsOf, moveQuarter, quarterOf, type Period } from "@/periods/period";
 import { listVisibleProducts } from "@/products/products";
 import { approvalStates, type Status } from "./approval";
-import { metricDetails, monthlyAverage, quarterMetrics, sentMetric } from "./figures";
+import { isAverage, monthlyAverage, settingOf, shownAs, withAverage } from "./figures";
 import { monthFigure, quarterFigure } from "./quarter";
-import { figuresBetween, metricSettings } from "./storage";
+import { figuresBetween, listMetrics, metricSettings } from "./storage";
 
 const maxQuarters = 8;
 const maxMonths = maxQuarters * 3;
@@ -40,11 +40,12 @@ export async function loadDashboard(
 ) {
   const products = await listVisibleProducts(database, roles);
   const product = products.find((found) => found.slug === slug);
-  const askedMetric = quarterMetrics.find((metric) => metric === asked);
-  if (!product || (asked !== undefined && !askedMetric)) return undefined;
+  if (!product) return undefined;
+  const metrics = withAverage(await listMetrics(database, [product.id]));
+  if (asked !== undefined && !metrics.some(({ apiName }) => apiName === asked)) return undefined;
   const per = kinds.find((kind) => kind === askedPer);
   if (!per) return undefined;
-  if (per === "months" && askedMetric === monthlyAverage) return undefined;
+  if (per === "months" && asked === monthlyAverage) return undefined;
 
   // One quarter more than we show, because the last one still runs.
   const quarters = Array.from({ length: maxQuarters + 1 }, (_, index) =>
@@ -75,24 +76,23 @@ export async function loadDashboard(
     period,
     own: sent.filter((some) => firstDayOf(some.period.firstDay) === period.firstDay),
   }));
-  const available = quarterMetrics
-    .filter((metric) => isPerQuarter || metric !== monthlyAverage)
+  const available = metrics
+    .filter((metric) => isPerQuarter || !isAverage(metric))
     .map((metric) => ({
       metric,
-      name: metricDetails[metric].name,
       periods: shownOf(
         periods.map(({ period, own }) => ({
           period,
           value: isPerQuarter
             ? quarterFigure(metric, period, own).value
-            : monthFigure(sentMetric(metric), period, own),
+            : monthFigure(metric, period, own),
           status: states.get(period.firstDay),
         })),
         isPerQuarter ? maxQuarters : maxMonths,
       ),
     }));
   const chosen =
-    available.find(({ metric }) => metric === askedMetric) ??
+    available.find(({ metric }) => metric.apiName === asked) ??
     available.find(({ periods }) => periods.length > 0) ??
     available[0];
   if (!chosen) return undefined;
@@ -101,13 +101,12 @@ export async function loadDashboard(
     product,
     products,
     per,
-    metric: chosen.metric,
-    name: chosen.name,
-    isNotApplicable: settings[sentMetric(chosen.metric)] === "not applicable",
+    ...shownAs(chosen.metric),
+    isNotApplicable: settingOf(chosen.metric, settings) === "not applicable",
     periods: chosen.periods,
     metrics: available
       .filter((found) => found === chosen || found.periods.length > 0)
-      .map(({ metric, name }) => ({ metric, name })),
+      .map(({ metric }) => shownAs(metric)),
   };
 }
 

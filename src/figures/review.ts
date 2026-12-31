@@ -18,17 +18,9 @@ import {
 } from "@/periods/period";
 import { listVisibleProducts } from "@/products/products";
 import { approvalStates, isLate, reviewUntil, type Status } from "./approval";
-import {
-  metricDetails,
-  metrics,
-  monthlyAverage,
-  quarterMetrics,
-  sentMetric,
-  type Metric,
-  type QuarterMetric,
-} from "./figures";
+import { isAverage, monthlyAverage, settingIn, shownAs, withAverage, type Metric } from "./figures";
 import { quarterFigure, type Sent } from "./quarter";
-import { figuresBetween, firstDays, metricSettings } from "./storage";
+import { figuresBetween, firstDays, listMetrics, metricSettings } from "./storage";
 
 /** What someone with these roles asks to see, with the quarter as it was typed in the address. */
 interface Question {
@@ -51,6 +43,8 @@ export async function loadOverview(database: Pool, { roles, quarter, now }: Ques
   const products = all.filter(({ since }) => since.firstDay <= period.firstDay);
   const ids = products.map(({ id }) => id);
   const sent = await figuresBetween(database, ids, period, moveQuarter(period, 1));
+  // Products stand next to each other here, so the metrics of one product don't count.
+  const metrics = await listMetrics(database, []);
   const settings = await metricSettings(database, ids);
   const owners = await listOwners(database);
   const states = await approvalStates(database, ids, period);
@@ -63,7 +57,9 @@ export async function loadOverview(database: Pool, { roles, quarter, now }: Ques
     products: products.map((product) => {
       const own = sent.get(product.id) ?? [];
       const status: Status = states.get(product.id)?.status ?? "nothing received";
-      const required = metrics.filter((metric) => !settings.get(product.id)?.[metric]);
+      const required = metrics.filter(
+        (metric) => settingIn(period, metric, settings.get(product.id) ?? {}) === "required",
+      );
       const isThere = (metric: Metric) => quarterFigure(metric, period, own).value !== undefined;
       return {
         ...product,
@@ -97,22 +93,22 @@ export async function loadReview(
   const from = moveQuarter(period, -4);
   const until = moveQuarter(period, 1);
   // At one moment, or someone could approve other figures than the ones that they see.
-  const { state, sent, settings } = await snapshot(database, async (client) => ({
+  const { state, sent, metrics, settings } = await snapshot(database, async (client) => ({
     state: (await approvalStates(client, [product.id], period)).get(product.id),
     sent: (await figuresBetween(client, [product.id], from, until)).get(product.id) ?? [],
+    metrics: withAverage(await listMetrics(client, [product.id])),
     settings: (await metricSettings(client, [product.id])).get(product.id) ?? {},
   }));
   const status: Status = state?.status ?? "nothing received";
 
-  const rows = quarterMetrics.map((metric) => {
-    const set = settings[sentMetric(metric)];
-    // Nobody waits for an average, so it is never "desired".
-    const setting = metric === monthlyAverage && set === "desired" ? undefined : set;
+  const rows = metrics.map((metric) => {
+    const set = settingIn(period, metric, settings);
+    // Nobody waits for an average, so it is only ever "not applicable".
+    const setting = isAverage(metric) && set !== "not applicable" ? undefined : set;
     return {
-      metric,
-      name: metricDetails[metric].name,
+      ...shownAs(metric),
       setting,
-      required: metric !== monthlyAverage && !setting,
+      required: setting === "required",
       before: quarterFigure(metric, before, sent).value,
       figure: quarterFigure(metric, period, sent),
     };
@@ -142,10 +138,10 @@ export async function loadReview(
     missing: rows
       .filter(({ required, figure }) => required && figure.value === undefined)
       .map(({ name }) => name),
-    notApplicable: metrics
-      .filter((metric) => rows.some((row) => row.metric === metric && isLeftOut(row)))
-      .map((metric) => ({
-        name: metricDetails[metric].name,
+    notApplicable: rows
+      .filter((row) => row.metric !== monthlyAverage && isLeftOut(row))
+      .map(({ metric, name }) => ({
+        name,
         /** Whether figures for a part of the quarter were sent, although nobody expects them. */
         wasSent: sent.some(
           ({ period: { firstDay }, figures }) =>
@@ -153,7 +149,7 @@ export async function loadReview(
         ),
       })),
     charts: chartsOf(
-      rows.filter(({ setting }) => setting !== "not applicable").map(({ metric }) => metric),
+      metrics.filter((metric) => settingIn(period, metric, settings) !== "not applicable"),
       [-4, -3, -2, -1, 0].map((quarters) => moveQuarter(period, quarters)),
       sent,
     ),
@@ -166,11 +162,10 @@ export type Review = NonNullable<Awaited<ReturnType<typeof loadReview>>>;
  * The figures of these quarters, for each of these metrics that has any. All of them start with the
  * first quarter that has a figure for one of the metrics.
  */
-function chartsOf(applicable: QuarterMetric[], quarters: Period[], sent: Sent[]) {
+function chartsOf(applicable: Metric[], quarters: Period[], sent: Sent[]) {
   const charts = applicable
     .map((metric) => ({
-      metric,
-      name: metricDetails[metric].name,
+      ...shownAs(metric),
       quarters: quarters.map((quarter) => ({
         quarter,
         value: quarterFigure(metric, quarter, sent).value,

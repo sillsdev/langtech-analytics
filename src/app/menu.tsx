@@ -3,14 +3,21 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 
+interface Option {
+  name: string;
+  address: string;
+}
+
 interface Menu {
   label: string;
   chosen: string;
   /** What to choose from, each with the address of this page after choosing it. */
-  options: { name: string; address: string }[];
+  options: Option[];
+  /** More to choose from, under a heading of its own. */
+  more?: { heading: string; options: Option[] };
 }
 
-export function Menu({ label, chosen, options }: Menu) {
+export function Menu({ label, chosen, options, more }: Menu) {
   const menu = useRef<HTMLDetailsElement>(null);
 
   // A menu of the browser itself stays open until you click on it again.
@@ -39,20 +46,32 @@ export function Menu({ label, chosen, options }: Menu) {
           <polyline points="6 9 12 15 18 9" />
         </svg>
       </summary>
-      <ul>
-        {options.map(({ name, address }) => (
-          <li key={name}>
-            <Link
-              href={address}
-              // Choosing changes a part of the page, so stay at that part.
-              scroll={false}
-              aria-current={name === chosen ? "page" : undefined}
-            >
-              {name}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="options">
+        <Options chosen={chosen} options={options} />
+        {more && more.options.length > 0 && (
+          <>
+            <p className="heading">{more.heading}</p>
+            <Options chosen={chosen} options={more.options} />
+          </>
+        )}
+      </div>
     </details>
   );
 }
+
+const Options = ({ chosen, options }: { chosen: string; options: Option[] }) => (
+  <ul>
+    {options.map(({ name, address }) => (
+      <li key={name}>
+        <Link
+          href={address}
+          // Choosing changes a part of the page, so stay at that part.
+          scroll={false}
+          aria-current={name === chosen ? "page" : undefined}
+        >
+          {name}
+        </Link>
+      </li>
+    ))}
+  </ul>
+);

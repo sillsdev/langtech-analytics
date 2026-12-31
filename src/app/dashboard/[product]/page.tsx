@@ -4,6 +4,7 @@ import { Bars, type Bar } from "@/app/bars";
 import { writeMonth, writeNumber } from "@/app/format";
 import { Header } from "@/app/header";
 import { Menu } from "@/app/menu";
+import { dashboardOfOther, metricOptions } from "@/app/metric-options";
 import { Status, statusWords } from "@/app/status";
 import { database } from "@/database/database";
 import { loadDashboard, type Dashboard } from "@/figures/dashboard";
@@ -31,11 +32,12 @@ export default async function ProductDashboardPage({
     now: new Date(),
   });
   if (!dashboard) notFound();
-  const { product, products, per, metric, name, metrics, periods, isNotApplicable } = dashboard;
+  const { product, products, per, metric, name, isOwn, metrics, periods, isNotApplicable } =
+    dashboard;
   const title = `${name} per ${per === "quarters" ? "quarter" : "month"}`;
-  const addressOf = (change: { product?: string; metric?: string; per?: string }) => {
-    const to = { product: product.slug, metric, per, ...change };
-    return `/dashboard/${to.product}?metric=${to.metric}&per=${to.per}`;
+  const addressOf = (change: { metric?: string; per?: string }) => {
+    const to = { metric, per, ...change };
+    return `/dashboard/${product.slug}?metric=${to.metric}&per=${to.per}`;
   };
 
   return (
@@ -49,7 +51,7 @@ export default async function ProductDashboardPage({
             chosen={product.name}
             options={products.map(({ slug, name }) => ({
               name,
-              address: addressOf({ product: slug }),
+              address: dashboardOfOther(slug, { metric, isOwn, per }),
             }))}
           />
         </div>
@@ -60,10 +62,7 @@ export default async function ProductDashboardPage({
               <Menu
                 label="Metric"
                 chosen={name}
-                options={metrics.map(({ metric, name }) => ({
-                  name,
-                  address: addressOf({ metric }),
-                }))}
+                {...metricOptions(product.name, metrics, (metric) => addressOf({ metric }))}
               />
               {metric !== monthlyAverage && (
                 <Menu

@@ -5,6 +5,7 @@ import { Header } from "@/app/header";
 import { Notice } from "@/app/notice";
 import { database } from "@/database/database";
 import { settings } from "@/figures/figures";
+import { mayManage } from "@/people/permissions";
 import { requirePerson } from "@/people/sign-in";
 import { loadProduct } from "@/products/manage";
 import { changeSettingsAction, renameProductAction } from "../actions";
@@ -45,7 +46,7 @@ export default async function ProductPage({
             Someone else changed them after you opened the page. These are the settings now.
           </Notice>
         )}
-        <Settings found={found} />
+        <Settings found={found} mayAdd={mayManage(roles)} />
         {tokens && (
           <>
             <Tokens product={product.slug} tokens={tokens} />
@@ -85,7 +86,13 @@ const settingWords = {
   "not applicable": "Not applicable",
 };
 
-const Settings = ({ found: { product, settings: chosen } }: { found: Loaded }) => (
+interface SettingsProps {
+  found: Loaded;
+  /** Whether this person may add a metric. */
+  mayAdd: boolean;
+}
+
+const Settings = ({ found: { product, settings: chosen }, mayAdd }: SettingsProps) => (
   <section className="panel">
     <h2>Metrics</h2>
     <p>
@@ -96,15 +103,17 @@ const Settings = ({ found: { product, settings: chosen } }: { found: Loaded }) =
       <input type="hidden" name="product" value={product.slug} />
       <table className="settings">
         <tbody>
-          {chosen.map(({ metric, name, setting, isSentAnyway }) => (
+          {chosen.map(({ metric, name, isOwn, setting, isSentAnyway }) => (
             // The key shows what is stored now, also when someone else changed it.
             <tr key={`${metric} ${setting}`}>
               <th scope="row">
-                <label htmlFor={metric}>{name}</label>
+                <label htmlFor={metric}>{name}</label>{" "}
+                {isOwn && <span className="quiet">only this product</span>}
               </th>
               <td>
+                <input type="hidden" name="metric" value={metric} />
                 <input type="hidden" name={`${metric} before`} value={setting} />
-                <select id={metric} name={metric} defaultValue={setting}>
+                <select id={metric} name={`${metric} after`} defaultValue={setting}>
                   {settings.map((option) => (
                     <option key={option} value={option}>
                       {settingWords[option]}
@@ -119,5 +128,12 @@ const Settings = ({ found: { product, settings: chosen } }: { found: Loaded }) =
       </table>
       <button className="primary">Save</button>
     </form>
+    {mayAdd && (
+      <p>
+        Is a metric not in this list?{" "}
+        <Link href={`/metric-definitions?product=${product.slug}#add`}>Add a metric</Link>, only for{" "}
+        {product.name} or for all products.
+      </p>
+    )}
   </section>
 );

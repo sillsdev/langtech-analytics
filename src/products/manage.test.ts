@@ -318,10 +318,19 @@ describe("the settings of the metrics", () => {
     expect(await settingOf("downloads")).toBe("required");
     expect(await settingOf("languages")).toBe("desired");
     expect(await log()).toEqual([
-      "adam@example.org changed Downloads of Maple (maple) from required to not applicable",
-      "adam@example.org changed Languages of Maple (maple) from required to desired",
-      "adam@example.org changed Downloads of Maple (maple) from not applicable to required",
+      "adam@example.org changed the setting of the metric Downloads (downloads) of Maple (maple) from required to not applicable",
+      "adam@example.org changed the setting of the metric Languages (languages) of Maple (maple) from required to desired",
+      "adam@example.org changed the setting of the metric Downloads (downloads) of Maple (maple) from not applicable to required",
     ]);
+  });
+
+  it("change once per metric in a request, so that one request can't fill the log", async () => {
+    const change = { metric: "downloads", from: "required", to: "desired" };
+
+    const changes = [change, change];
+    expect(await changeSettings(database, { by, product, changes })).toBe("refused");
+    expect(await settingOf("downloads")).toBe("required");
+    expect(await log()).toEqual([]);
   });
 
   it("are for one product", async () => {

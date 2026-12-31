@@ -1,94 +1,129 @@
-export const metrics = [
-  "active_users",
-  "active_projects",
-  "new_projects",
-  "user_countries",
-  "languages",
-  "downloads",
-  "installs",
-  "releases",
-  "support_tickets",
-  "community_topics",
-] as const;
+import { hasEnded, type Period } from "@/periods/period";
 
-export type Metric = (typeof metrics)[number];
+export const topics = ["Product", "Projects", "Users"] as const;
+
+export type Topic = (typeof topics)[number];
+
+/** Something that products count. */
+export interface Metric {
+  id: number;
+  /** The only product that can send it, or null when all products can. */
+  productId: number | null;
+  /** The name that products send, such as active_users. */
+  apiName: string;
+  /** The name that people read. */
+  name: string;
+  /** What it counts. */
+  counts: string;
+  /** What the metric tells us about. */
+  about: Topic;
+  /** Whether the figures of shorter periods add up to a longer one. */
+  addsUp: boolean;
+  /** Null for the metrics that were there from the start. */
+  addedAt: Date | null;
+}
+
+/** A metric as pages about one product use it. */
+export interface ShownMetric {
+  /** Its name in the API. */
+  metric: string;
+  name: string;
+  /** Whether only this product has it. */
+  isOwn: boolean;
+}
+
+export const shownAs = ({ apiName, name, productId }: Metric): ShownMetric => ({
+  metric: apiName,
+  name,
+  isOwn: productId !== null,
+});
 
 /** Worked out from the three months, so a product can't send it. */
 export const monthlyAverage = "average_monthly_active_users";
 
-export type QuarterMetric = Metric | typeof monthlyAverage;
+export const isAverage = ({ apiName }: { apiName: string }) => apiName === monthlyAverage;
 
-/** What a quarter has a figure for, in the order in which people see it. */
-export const quarterMetrics = metrics.flatMap((metric): QuarterMetric[] =>
-  metric === "active_users" ? [metric, monthlyAverage] : [metric],
-);
+const averageOf = (activeUsers: Metric): Metric => ({
+  ...activeUsers,
+  apiName: monthlyAverage,
+  name: "Average monthly active users",
+  counts:
+    "The average of active users in the three months of a quarter, rounded to a whole number. We work it out, so products don’t send it.",
+});
 
-/** The metric that a product sends for this one, which is another one only for the average. */
-export const sentMetric = (metric: QuarterMetric): Metric =>
-  metric === monthlyAverage ? "active_users" : metric;
+/** What a quarter has a figure for: these metrics, with the average after active users. */
+export const withAverage = (metrics: Metric[]) =>
+  metrics.flatMap((metric) =>
+    metric.apiName === "active_users" ? [metric, averageOf(metric)] : [metric],
+  );
 
-interface Details {
-  name: string;
-  /** What the metric tells us about. */
-  about: "Product" | "Projects" | "Users";
-  /** Whether the figures of shorter periods add up to a longer one. */
-  addsUp: boolean;
-}
+/** The name that a product sends for this metric, which is another one only for the average. */
+export const sentName = (apiName: string) =>
+  apiName === monthlyAverage ? "active_users" : apiName;
 
-/** How people read a metric. What it counts is in `openapi.json`, for the products that send it. */
-export const metricDetails: Record<QuarterMetric, Details> = {
-  // Someone who is active in three months is still one user in the quarter.
-  active_users: { name: "Active users", about: "Users", addsUp: false },
-  [monthlyAverage]: { name: "Average monthly active users", about: "Users", addsUp: false },
-  active_projects: { name: "Active projects", about: "Projects", addsUp: false },
-  new_projects: { name: "New projects", about: "Projects", addsUp: true },
-  user_countries: { name: "User countries", about: "Users", addsUp: false },
-  languages: { name: "Languages", about: "Projects", addsUp: false },
-  downloads: { name: "Downloads", about: "Product", addsUp: true },
-  installs: { name: "Installs", about: "Users", addsUp: true },
-  releases: { name: "Releases", about: "Product", addsUp: true },
-  support_tickets: { name: "Support tickets", about: "Product", addsUp: true },
-  community_topics: { name: "Community topics", about: "Product", addsUp: true },
-};
-
-/** The figures of one product in one period. A metric that isn't here is missing, which is not 0. */
-export type Figures = Partial<Record<Metric, number>>;
+/**
+ * The figures of one product in one period, by the name in the API. A metric that isn't here is
+ * missing, which is not 0.
+ */
+export type Figures = Partial<Record<string, number>>;
 
 /** Desired: we would like it, but the product may not be able to measure it yet. */
 export const settings = ["required", "desired", "not applicable"] as const;
 
 export type Setting = (typeof settings)[number];
 
-/** The metrics that a product doesn't have to send, and why. */
-export type Settings = Partial<Record<Metric, Exclude<Setting, "required">>>;
+/** What someone chose for the metrics of a product, by the name in the API. */
+export type Settings = Partial<Record<string, Setting>>;
 
 export const isSetting = (text: string): text is Setting =>
   settings.some((setting) => setting === text);
 
-export const isMetric = (name: string): name is Metric => metrics.some((metric) => metric === name);
+/** The setting of a metric for a product. A metric that was added later starts as desired. */
+export const settingOf = ({ apiName, addedAt }: Metric, chosen: Settings): Setting =>
+  chosen[sentName(apiName)] ?? (addedAt ? "desired" : "required");
 
-/** Reads the body of a request, such as `{ "metrics": { "active_users": 42 } }`. */
+/**
+ * The same for one quarter. Nobody knew of a metric in a quarter that ended before it was added, so it is
+ * not required there.
+ */
+export function settingIn(quarter: Period, metric: Metric, chosen: Settings): Setting {
+  const setting = settingOf(metric, chosen);
+  const isNewer = metric.addedAt !== null && hasEnded(quarter, metric.addedAt);
+  return setting === "required" && isNewer ? "desired" : setting;
+}
+
+/**
+ * Reads the body of a request, such as `{ "metrics": { "active_users": 42 } }`. Whether the product has
+ * these metrics is up to `unknownMetric`.
+ */
 export function parseFigures(body: unknown): { figures: Figures } | { problem: string } {
   if (!isObject(body) || !isObject(body.metrics) || Object.keys(body).length > 1) {
     return { problem: 'Send only an object with metrics: { "metrics": { "active_users": 42 } }.' };
   }
-  const figures: Figures = {};
-  for (const [name, value] of Object.entries(body.metrics)) {
-    if (!isMetric(name)) {
-      return { problem: `Unknown metric: ${name}. Use one of: ${metrics.join(", ")}.` };
-    }
+  const sent = Object.entries(body.metrics);
+  if (sent.length === 0) return { problem: "Send at least one metric." };
+  const figures: [string, number][] = [];
+  for (const [name, value] of sent) {
     if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
       return { problem: `The value of ${name} must be a whole number of 0 or more.` };
     }
-    figures[name] = value;
+    figures.push([name, value]);
   }
-  if (Object.keys(figures).length === 0) return { problem: "Send at least one metric." };
-  return { figures };
+  // Unlike figures[name] = value, this keeps a name such as __proto__, so that it is refused.
+  return { figures: Object.fromEntries(figures) };
 }
 
-export function sameFigures(some: Figures, others: Figures): boolean {
-  return metrics.every((metric) => some[metric] === others[metric]);
+/** Says which of these figures is for none of the metrics, if any. */
+export function unknownMetric(figures: Figures, metrics: Metric[]): string | undefined {
+  const names = metrics.map(({ apiName }) => apiName);
+  const unknown = Object.keys(figures).find((name) => !names.includes(name));
+  return unknown === undefined
+    ? undefined
+    : `Unknown metric: ${unknown}. Use one of: ${names.join(", ")}.`;
 }
+
+export const sameFigures = (some: Figures, others: Figures) =>
+  Object.keys({ ...some, ...others }).every((name) => some[name] === others[name]);
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);

@@ -15,6 +15,9 @@ export interface Product {
   name: string;
 }
 
+/** A product in the log, where the name alone could be an earlier one of another product. */
+export const nameInLog = ({ name, slug }: Omit<Product, "id">) => `${name} (${slug})`;
+
 export async function listProducts(database: Pool): Promise<Product[]> {
   const { rows } = await database.query<Product>(
     "select id, slug, name from products order by name, id",
@@ -22,7 +25,10 @@ export async function listProducts(database: Pool): Promise<Product[]> {
   return rows;
 }
 
-export async function findProduct(database: Pool, slug: string): Promise<Product | undefined> {
+export async function findProduct(
+  database: Pool | PoolClient,
+  slug: string,
+): Promise<Product | undefined> {
   const { rows } = await database.query<Product>(
     "select id, slug, name from products where slug = $1",
     [slug],

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { testDatabase } from "@/database/testing";
+import { listMetrics } from "@/figures/storage";
 import { listPeople, rolesOf } from "@/people/people";
 import { addProduct, listProducts } from "@/products/products";
 
@@ -17,6 +18,7 @@ let folder: string;
 
 beforeEach(async () => {
   await database.query("truncate products, people, log cascade");
+  await database.query("delete from metrics where added_at is not null");
   folder = await mkdtemp(join(tmpdir(), "example-data-"));
 });
 afterEach(() => rm(folder, { recursive: true }));
@@ -62,6 +64,7 @@ it("adds made-up products when there is no private file", async () => {
   expect(worked).toBe(true);
   expect(await productNames()).toEqual(["Birch", "Maple"]);
   expect(await rolesOf(database, "petra@example.org")).toEqual([{ role: "approver" }]);
+  expect((await listMetrics(database)).at(-1)?.name).toBe("Books");
   // Three quarters by the owner, and one of those by the department.
   expect((await database.query("select from approvals")).rowCount).toBe(4);
 });
@@ -94,6 +97,7 @@ it("only replaces what is there when asked to", async () => {
   expect(await run(["--replace"])).toMatchObject({ worked: true });
   expect(await productNames()).toEqual(["Oak"]);
   expect((await database.query("select from approvals")).rowCount).toBe(0);
+  expect(await listMetrics(database)).toHaveLength(10);
   expect((await database.query("select from log where action like '%Maple%'")).rowCount).toBe(0);
 });
 

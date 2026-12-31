@@ -1,7 +1,35 @@
 import type { Pool, PoolClient } from "pg";
 import type { Period } from "@/periods/period";
-import type { Figures, Settings } from "./figures";
+import type { Figures, Metric, Settings } from "./figures";
 import type { Sent } from "./quarter";
+
+/**
+ * The metrics for all products, and then those of these products only. Without a list of products: those
+ * of every product.
+ */
+export async function listMetrics(
+  database: Pool | PoolClient,
+  productIds?: number[],
+): Promise<Metric[]> {
+  const { rows } = await database.query<Metric>(
+    `select id, product_id as "productId", api_name as "apiName", name, counts, about,
+      adds_up as "addsUp", added_at as "addedAt"
+    from metrics
+    where product_id is null or $1::integer[] is null or product_id = any($1)
+    order by product_id is not null, id`,
+    [productIds],
+  );
+  return rows;
+}
+
+/**
+ * Keeps the metrics as they are until this transaction ends, because figures and settings point to a
+ * metric by its name in the API. Others can do the same at that time. Call it before locking a product,
+ * or two transactions could wait for each other.
+ */
+export async function keepMetrics(client: PoolClient) {
+  await client.query("lock table metrics in row share mode");
+}
 
 /** The figures that count now, or undefined when the product sent nothing for the period. */
 export async function currentFigures(
@@ -84,7 +112,7 @@ export async function lastArrivals(database: Pool) {
   return new Map(rows.map(({ productId, day }) => [productId, day]));
 }
 
-/** The settings of each of these products that has any. */
+/** The settings that someone chose, for each of these products that has any. */
 export async function metricSettings(database: Pool | PoolClient, productIds: number[]) {
   const { rows } = await database.query<{ productId: number; settings: Settings }>(
     `select product_id as "productId", json_object_agg(metric, setting) as settings
