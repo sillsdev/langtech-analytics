@@ -284,6 +284,12 @@ header form {
   background: var(--blue-wash);
 }
 
+.menus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .badge {
   padding: 0.25rem 0.625rem;
   border-radius: 999px;
@@ -301,6 +307,11 @@ header form {
 .badges {
   display: inline-flex;
   gap: 0.375rem;
+}
+
+/* On two lines in a table on a phone, or people have to scroll to read it. */
+td .badge {
+  white-space: normal;
 }
 
 .badge:is(.draft, .corrected, .unexpected) {
@@ -455,6 +466,11 @@ tbody th,
   min-width: 40rem;
 }
 
+/* Bars for two years, or the words under quarters, need more room than a phone has. */
+.chart.many svg {
+  min-width: 56rem;
+}
+
 .chart line {
   stroke: var(--border-strong);
 }
@@ -463,8 +479,20 @@ tbody th,
   fill: var(--blue-soft);
 }
 
-.chart .open rect {
+.chart .strong rect {
   fill: var(--blue);
+}
+
+.chart .draft rect {
+  fill: var(--blue-wash-light);
+  stroke: var(--blue);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.chart g .target {
+  fill: transparent;
+  stroke: none;
 }
 
 .chart text {

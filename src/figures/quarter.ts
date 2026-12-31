@@ -80,6 +80,13 @@ export function quarterFigure(metric: QuarterMetric, quarter: Period, all: Sent[
   };
 }
 
+/** The figure of a month: the one that was sent for it, or else the sum of its days when all are there. */
+export function monthFigure(metric: Metric, month: Period, all: Sent[]): number | undefined {
+  const { sent, parts } = readMonth(figuresOf(metric, all), month);
+  const counted = metricDetails[metric].addsUp ? parts : sent;
+  return counted.length > 0 ? sum(counted) : undefined;
+}
+
 /** The average of the monthly active users, only when all three months were sent. */
 function averageOfMonths(quarter: Period, all: Sent[]): QuarterFigure {
   const figures = figuresOf("active_users", all);

@@ -3,13 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { writeDay, writeQuarter } from "@/app/format";
 import { Header } from "@/app/header";
+import { Menu } from "@/app/menu";
+import { Status } from "@/app/status";
 import { database } from "@/database/database";
 import { loadOverview } from "@/figures/review";
 import { requirePerson } from "@/people/sign-in";
 import { quarterName } from "@/periods/period";
-import { Menu } from "../menu";
 import { Notice } from "../notice";
-import { Status } from "../status";
 
 export const metadata: Metadata = { title: "Review" };
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { signOutAction } from "./sign-in/actions";
 
-const pages = { Review: "/", "Metric definitions": "/metric-definitions" };
+const pages = { Review: "/", Dashboard: "/dashboard", "Metric definitions": "/metric-definitions" };
 
 interface SignedIn {
   /** Who is signed in. */

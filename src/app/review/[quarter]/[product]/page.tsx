@@ -3,13 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { writeChange, writeDay, writeNumber, writeQuarter } from "@/app/format";
 import { Header } from "@/app/header";
+import { Menu } from "@/app/menu";
+import { Status } from "@/app/status";
 import { database } from "@/database/database";
+import { metricDetails, monthlyAverage } from "@/figures/figures";
 import { loadReview, type Review } from "@/figures/review";
 import { requirePerson } from "@/people/sign-in";
 import { quarterName } from "@/periods/period";
-import { Menu } from "../../menu";
 import { Notice } from "../../notice";
-import { Status } from "../../status";
 import { Approval } from "./approval";
 import { Chart } from "./chart";
 
@@ -28,6 +29,8 @@ export default async function ReviewPage({
   const { chart: asked, again } = await searchParams;
   const chosen = charts.find(({ metric }) => metric === asked);
   const chart = chosen ?? charts[0];
+  // An average has no months of its own, so this leads to the months that it comes from.
+  const ofMonths = chart?.metric === monthlyAverage ? "active_users" : chart?.metric;
   const addressOf = (quarter: string, metric = chosen?.metric) =>
     `/review/${quarter}/${product.slug}${metric ? `?chart=${metric}` : ""}`;
 
@@ -81,6 +84,13 @@ export default async function ReviewPage({
             }))}
           />
         )}
+        <p>
+          <Link
+            href={`/dashboard/${product.slug}?${ofMonths ? `metric=${ofMonths}&` : ""}per=months`}
+          >
+            {ofMonths ? `${metricDetails[ofMonths].name}, month by month` : "Month by month"}
+          </Link>
+        </p>
       </main>
     </>
   );

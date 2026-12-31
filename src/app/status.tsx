@@ -1,6 +1,6 @@
 import type { Status as Name } from "@/figures/approval";
 
-const words: Record<Name, string> = {
+export const statusWords: Record<Name, string> = {
   draft: "Draft",
   corrected: "Corrected",
   "owner approved": "Owner approved",
@@ -8,10 +8,10 @@ const words: Record<Name, string> = {
   "nothing received": "Nothing received",
 };
 
-export function Status({ status, isLate }: { status: Name; isLate: boolean }) {
+export function Status({ status, isLate }: { status: Name; isLate?: boolean }) {
   return (
     <span className="badges">
-      <span className={`badge ${status}`}>{words[status]}</span>
+      <span className={`badge ${status}`}>{statusWords[status]}</span>
       {isLate && <span className="badge late">Late</span>}
     </span>
   );

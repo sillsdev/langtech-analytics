@@ -17,6 +17,9 @@ export function writeChange(value: number | undefined, before: number | undefine
 export const writeDay = (day: string) =>
   new Date(day).toLocaleDateString("en-GB", { dateStyle: "medium", timeZone: "UTC" });
 
+/** Writes a month, such as October 2026. */
+export const writeMonth = (month: Period) => `${monthName(month)} ${month.firstDay.slice(0, 4)}`;
+
 /** Writes the months of a quarter, such as October to December 2026. */
 export function writeQuarter(quarter: Period): string {
   const [first, , last] = monthsOf(quarter) as [Period, Period, Period];

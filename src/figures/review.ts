@@ -5,7 +5,6 @@ import {
   mayApproveAsDepartment,
   mayApproveAsOwner,
   mayReopen,
-  maySeeFigures,
   type Role,
 } from "@/people/permissions";
 import {
@@ -17,7 +16,7 @@ import {
   quarterOf,
   type Period,
 } from "@/periods/period";
-import { listProducts } from "@/products/products";
+import { listVisibleProducts } from "@/products/products";
 import { approvalStates, isLate, reviewUntil, type Status } from "./approval";
 import {
   metricDetails,
@@ -185,7 +184,7 @@ const hasValue = ({ value }: { value?: number | undefined }) => value !== undefi
 
 /** The products whose figures someone may see, and since which quarter. */
 async function visibleProducts(database: Pool, roles: Role[], now: Date) {
-  const products = (await listProducts(database)).filter(({ id }) => maySeeFigures(roles, id));
+  const products = await listVisibleProducts(database, roles);
   const days = await firstDays(
     database,
     products.map(({ id }) => id),
