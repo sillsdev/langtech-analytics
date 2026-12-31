@@ -58,7 +58,7 @@ export default async function ReviewPage({
               className="button"
               href={`/dashboard/${product.slug}?${ofMonths ? `metric=${ofMonths}&` : ""}per=months`}
             >
-              See month by month <span className="badge preview">Preview</span>
+              See trends <span className="badge preview">Preview</span>
             </Link>
             <Menu
               label="Quarter"
