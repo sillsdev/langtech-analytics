@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import { dayAfter, hasEnded, moveQuarter, type Period } from "@/periods/period";
 import { changedFigures } from "./quarter";
-import { figuresBetween, metricSettings } from "./storage";
+import { figuresBetween } from "./storage";
 
 const daysToReview = 21;
 
@@ -82,6 +82,5 @@ export async function changesBetween(
     (await figuresBetween(database, [productId], quarter, moveQuarter(quarter, 1), submission)).get(
       productId,
     ) ?? [];
-  const settings = (await metricSettings(database, [productId])).get(productId) ?? {};
-  return changedFigures(quarter, await figuresAt(earlier), await figuresAt(later), settings);
+  return changedFigures(quarter, await figuresAt(earlier), await figuresAt(later));
 }

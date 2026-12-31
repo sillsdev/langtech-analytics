@@ -125,7 +125,7 @@ describe("a metric without a figure", () => {
 
     expect(found?.missing).toHaveLength(8);
     expect(found?.missing).toContain("Active users");
-    expect(found?.notApplicable).toEqual(["Downloads"]);
+    expect(found?.notApplicable).toEqual([{ name: "Downloads", wasSent: false }]);
     expect(await row("Active users")).toMatchObject({ required: true });
     expect(await row("Languages")).toMatchObject({ required: false });
     expect(await row("Downloads")).toBeUndefined();
@@ -138,12 +138,32 @@ describe("a metric without a figure", () => {
   });
 });
 
-it("a figure is shown when it was sent, also when it is not applicable", async () => {
-  await setMetric("downloads", "not applicable");
-  await send("maple", "quarter/FY27Q1", { downloads: 7 });
+describe("a metric that is not applicable but was sent", () => {
+  it("is shown with its setting", async () => {
+    await setMetric("downloads", "not applicable");
+    await send("maple", "quarter/FY27Q1", { downloads: 7 });
 
-  expect((await row("Downloads"))?.figure.value).toBe(7);
-  expect((await review())?.notApplicable).toEqual([]);
+    expect(await row("Downloads")).toMatchObject({
+      setting: "not applicable",
+      figure: { value: 7 },
+    });
+    expect((await review())?.notApplicable).toEqual([]);
+  });
+
+  it("is pointed out when it gives no figure for the quarter", async () => {
+    await setMetric("languages", "not applicable");
+    await setMetric("downloads", "not applicable");
+    await setMetric("releases", "not applicable");
+    await send("maple", "month/2026-10", { languages: 7 });
+    await send("maple", "day/2026-12-31", { downloads: 0 });
+    await send("maple", "month/2026-09", { releases: 1 }); // In the quarter before.
+
+    expect((await review())?.notApplicable).toEqual([
+      { name: "Languages", wasSent: true },
+      { name: "Downloads", wasSent: true },
+      { name: "Releases", wasSent: false },
+    ]);
+  });
 });
 
 it("a quarter that still runs is marked", async () => {
@@ -206,12 +226,14 @@ describe("the average of monthly active users", () => {
     expect(overview?.products.at(-1)).toMatchObject({ name: "Maple", required: 10, found: 0 });
   });
 
-  it("is not there when active users is not applicable", async () => {
-    await sendMonths(40, 44, 42);
+  it("is shown when it has a value, also when active users is not applicable", async () => {
     await setMetric("active_users", "not applicable");
-
+    await sendMonths(40, 44);
     expect(await row(name)).toBeUndefined();
-    expect((await review())?.notApplicable).toEqual(["Active users"]);
+    expect((await review())?.notApplicable).toEqual([{ name: "Active users", wasSent: true }]);
+
+    await sendMonths(40, 44, 42);
+    expect(await row(name)).toMatchObject({ setting: "not applicable", figure: { value: 42 } });
   });
 });
 

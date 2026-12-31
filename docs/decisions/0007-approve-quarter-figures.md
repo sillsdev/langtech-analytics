@@ -26,6 +26,8 @@ quarter is a draft again. One function, `changedFigures`, decides this.
   the quarter are the same.
 - When a correction is undone before anyone approved it, the approval counts again. Months arrive one by
   one, so a total can be different for a moment and then the same.
+- Marking a metric as not applicable never changes what was approved. When a product sends such a metric
+  anyway, its figure is shown and approved like the others, with a mark.
 - Days, weeks and months have no status in the API, and may only be shown to people with a role. This
   changes `/v1`, which is only possible because no team uses it yet.
 

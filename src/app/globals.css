@@ -303,7 +303,7 @@ header form {
   gap: 0.375rem;
 }
 
-.badge:is(.draft, .corrected) {
+.badge:is(.draft, .corrected, .unexpected) {
   background: var(--yellow-wash);
 }
 

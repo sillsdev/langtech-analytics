@@ -173,12 +173,8 @@ describe("the average of monthly active users", () => {
 
 describe("the figures of a quarter that changed", () => {
   const months = [october, november, december];
-  const changed = (after: Sent[], settings = {}) =>
-    changedFigures(quarter, months, after, settings).map(({ name, before, after }) => [
-      name,
-      before,
-      after,
-    ]);
+  const changed = (after: Sent[]) =>
+    changedFigures(quarter, months, after).map(({ name, before, after }) => [name, before, after]);
 
   it("are the ones with another value, new ones and ones that are gone", () => {
     const after = [
@@ -205,12 +201,5 @@ describe("the figures of a quarter that changed", () => {
 
     expect(changed([...months, quarterItself])).toEqual([]);
     expect(changed(others)).toEqual([]);
-  });
-
-  it("don't include an average that is not shown", () => {
-    const after = [october, november, sent("month/2026-12", { new_projects: 4 })];
-
-    expect(changed(after)).toHaveLength(1);
-    expect(changed(after, { active_users: "not applicable" })).toEqual([]);
   });
 });

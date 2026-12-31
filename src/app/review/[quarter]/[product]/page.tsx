@@ -63,7 +63,14 @@ export default async function ReviewPage({
         <Approval review={review} again={again !== undefined} />
         <Figures review={review} />
         {notApplicable.length > 0 && (
-          <p className="quiet">Not applicable to this product: {notApplicable.join(", ")}</p>
+          <p className="quiet">
+            Not applicable to this product:{" "}
+            {notApplicable
+              .map(({ name, wasSent }) =>
+                wasSent ? `${name} (but months or days were sent)` : name,
+              )
+              .join(", ")}
+          </p>
         )}
         {chart && (
           <Chart
@@ -125,9 +132,14 @@ function Figures({ review: { period, quarterBefore, rows } }: { review: Review }
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ name, before, figure, required, setting }) => (
-            <tr key={name}>
-              <th scope="row">{name}</th>
+          {rows.map(({ metric, name, before, figure, required, setting }) => (
+            <tr key={metric}>
+              <th scope="row">
+                {name}{" "}
+                {setting === "not applicable" && (
+                  <span className="badge unexpected">Not applicable</span>
+                )}
+              </th>
               <td className="number chosen">
                 {figure.value !== undefined && <strong>{writeNumber(figure.value)}</strong>}
                 {figure.value === undefined && required && <span className="missing">Missing</span>}
@@ -138,7 +150,10 @@ function Figures({ review: { period, quarterBefore, rows } }: { review: Review }
               )}
               <td className="short">{figure.source}</td>
               <td className="short quiet">{figure.receivedOn && writeDay(figure.receivedOn)}</td>
-              <td className="quiet">{figure.explanation}</td>
+              <td className="quiet">
+                {figure.explanation}
+                {setting === "not applicable" && ", but marked as not applicable to this product"}
+              </td>
             </tr>
           ))}
         </tbody>

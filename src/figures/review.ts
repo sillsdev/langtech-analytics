@@ -18,8 +18,15 @@ import {
 } from "@/periods/period";
 import { listProducts } from "@/products/products";
 import { approvalStates, isLate, reviewUntil, type Status } from "./approval";
-import { metricDetails, metrics, monthlyAverage, type Metric, type QuarterMetric } from "./figures";
-import { metricsOfQuarter, quarterFigure, type Sent } from "./quarter";
+import {
+  metricDetails,
+  metrics,
+  monthlyAverage,
+  quarterMetrics,
+  type Metric,
+  type QuarterMetric,
+} from "./figures";
+import { quarterFigure, type Sent } from "./quarter";
 import { figuresBetween, firstDays, metricSettings } from "./storage";
 
 /** What someone with these roles asks to see, with the quarter as it was typed in the address. */
@@ -96,8 +103,10 @@ export async function loadReview(
   }));
   const status: Status = state?.status ?? "nothing received";
 
-  const rows = metricsOfQuarter(settings).map((metric) => {
-    const setting = metric === monthlyAverage ? undefined : settings[metric];
+  const rows = quarterMetrics.map((metric) => {
+    const set = settings[metric === monthlyAverage ? "active_users" : metric];
+    // Nobody waits for an average, so it is never "desired".
+    const setting = metric === monthlyAverage && set === "desired" ? undefined : set;
     return {
       metric,
       name: metricDetails[metric].name,
@@ -130,7 +139,16 @@ export async function loadReview(
     missing: rows
       .filter(({ required, figure }) => required && figure.value === undefined)
       .map(({ name }) => name),
-    notApplicable: rows.filter(isLeftOut).map(({ name }) => name),
+    notApplicable: metrics
+      .filter((metric) => rows.some((row) => row.metric === metric && isLeftOut(row)))
+      .map((metric) => ({
+        name: metricDetails[metric].name,
+        /** Whether figures for a part of the quarter were sent, although nobody expects them. */
+        wasSent: sent.some(
+          ({ period: { firstDay }, figures }) =>
+            firstDay >= period.firstDay && figures[metric] !== undefined,
+        ),
+      })),
     charts: chartsOf(
       rows.filter(({ setting }) => setting !== "not applicable").map(({ metric }) => metric),
       [-4, -3, -2, -1, 0].map((quarters) => moveQuarter(period, quarters)),

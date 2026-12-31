@@ -6,7 +6,6 @@ import {
   type Figures,
   type Metric,
   type QuarterMetric,
-  type Settings,
 } from "./figures";
 
 /** What counts now for one period. */
@@ -28,23 +27,12 @@ interface QuarterFigure {
   explanation: string;
 }
 
-/** The metrics that people see for a quarter of a product with these settings. */
-export const metricsOfQuarter = (settings: Settings) =>
-  quarterMetrics.filter(
-    (metric) => metric !== monthlyAverage || settings.active_users !== "not applicable",
-  );
-
 /**
  * The figures of a quarter that differ: another value, a new figure, or one that is gone. This decides
  * whether an approval still counts, so the way in which we got a figure doesn't matter.
  */
-export const changedFigures = (
-  quarter: Period,
-  before: Sent[],
-  after: Sent[],
-  settings: Settings,
-) =>
-  metricsOfQuarter(settings)
+export const changedFigures = (quarter: Period, before: Sent[], after: Sent[]) =>
+  quarterMetrics
     .map((metric) => ({
       name: metricDetails[metric].name,
       before: quarterFigure(metric, quarter, before).value,

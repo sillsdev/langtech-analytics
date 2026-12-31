@@ -318,6 +318,26 @@ describe("an approval covers the figures of the quarter", () => {
     expect(approval?.changes.map(({ name }) => name)).toEqual(changed);
   });
 
+  it("so changing a setting neither ends it nor adds a figure to it", async () => {
+    const setting = (value: string) =>
+      database.query("insert into metric_settings values ($1, 'active_users', $2)", [maple, value]);
+    const values = async () =>
+      (await review())?.rows.flatMap(({ name, figure }) =>
+        figure.value === undefined ? [] : [[name, figure.value]],
+      );
+    await setting("not applicable");
+    await send("maple", "month/2026-12", { active_users: 42 });
+    await approve();
+    await approveForDepartment();
+    const approved = await values();
+
+    await database.query("truncate metric_settings");
+
+    expect(await status()).toBe("department approved");
+    expect(await values()).toEqual(approved);
+    expect(approved).toContainEqual(["Average monthly active users", 42]);
+  });
+
   it("so it still counts when other months give the same total", async () => {
     await send("maple", "month/2026-10", { new_projects: 4, active_users: 40 });
     expect(await status()).toBe("corrected");
