@@ -6,7 +6,7 @@ import { Header } from "@/app/header";
 import { Menu } from "@/app/menu";
 import { Status } from "@/app/status";
 import { database } from "@/database/database";
-import { metricDetails, sentMetric } from "@/figures/figures";
+import { sentMetric } from "@/figures/figures";
 import { loadReview, type Review } from "@/figures/review";
 import { requirePerson } from "@/people/sign-in";
 import { quarterName } from "@/periods/period";
@@ -53,14 +53,22 @@ export default async function ReviewPage({
             </h1>
             <p className="quiet">Owner: {owners.join(", ") || "nobody yet"}</p>
           </div>
-          <Menu
-            label="Quarter"
-            chosen={quarter}
-            options={quarters.map((name) => ({
-              name,
-              address: addressOf(name),
-            }))}
-          />
+          <div className="menus">
+            <Link
+              className="button"
+              href={`/dashboard/${product.slug}?${ofMonths ? `metric=${ofMonths}&` : ""}per=months`}
+            >
+              See month by month <span className="badge preview">Preview</span>
+            </Link>
+            <Menu
+              label="Quarter"
+              chosen={quarter}
+              options={quarters.map((name) => ({
+                name,
+                address: addressOf(name),
+              }))}
+            />
+          </div>
         </div>
         <Completeness review={review} />
         <Approval review={review} again={again} />
@@ -84,13 +92,6 @@ export default async function ReviewPage({
             }))}
           />
         )}
-        <p>
-          <Link
-            href={`/dashboard/${product.slug}?${ofMonths ? `metric=${ofMonths}&` : ""}per=months`}
-          >
-            {ofMonths ? `${metricDetails[ofMonths].name}, month by month` : "Month by month"}
-          </Link>
-        </p>
       </main>
     </>
   );

@@ -81,7 +81,8 @@ h2 {
   text-transform: uppercase;
 }
 
-button {
+button,
+.button {
   padding: 0.5rem 1rem;
   border: 1px solid var(--blue);
   border-radius: 8px;
@@ -95,7 +96,8 @@ button {
   cursor: pointer;
 }
 
-button:hover {
+button:hover,
+.button:hover {
   background: var(--blue-wash-light);
 }
 
@@ -106,6 +108,15 @@ button.primary {
 
 button.primary:hover {
   background: var(--blue-dark);
+}
+
+/* A link that looks like a button, as high as the menu beside it. */
+.button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.125rem;
+  text-decoration: none;
 }
 
 /* The icons are from Lucide, as in the design system. */
@@ -316,6 +327,10 @@ td .badge {
 
 .badge:is(.draft, .corrected, .unexpected) {
   background: var(--yellow-wash);
+}
+
+.badge.preview {
+  background: var(--light-blue-wash);
 }
 
 .badge.approved {
