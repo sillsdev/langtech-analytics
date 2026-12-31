@@ -163,6 +163,15 @@ describe("the list of products", () => {
 describe("a new product", () => {
   const add = (slug: string, name = "Oak") => addNewProduct(database, { by, slug, name });
 
+  it("can't have the name of another one, also when two people add it at the same moment", async () => {
+    expect(await add("maple-2", " maple ")).toBe("name taken");
+    expect((await Promise.all([add("oak"), add("oak-2")])).toSorted()).toEqual([
+      "added",
+      "name taken",
+    ]);
+    expect(await log()).toHaveLength(1);
+  });
+
   it("is in the list and in the log, with every metric required", async () => {
     expect(await add("oak-tree", " Oak tree ")).toBe("added");
 
@@ -215,6 +224,18 @@ describe("another name", () => {
     expect(await log()).toEqual([
       "adam@example.org changed the name of the product maple from Maple to Red maple",
     ]);
+  });
+
+  it("can't be the name of another product", async () => {
+    expect(await renameProduct(database, { by, product, name: "birch" })).toBe("name taken");
+
+    expect((await page())?.product.name).toBe("Maple");
+    expect(await log()).toEqual([]);
+  });
+
+  it("can be the same one with other capitals", async () => {
+    expect(await renameProduct(database, { by, product, name: "MAPLE" })).toBe("renamed");
+    expect((await page())?.product.name).toBe("MAPLE");
   });
 
   it("is not in the log when it is the same", async () => {

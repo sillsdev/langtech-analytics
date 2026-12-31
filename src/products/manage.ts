@@ -83,10 +83,13 @@ export function addNewProduct(database: Pool, { by, slug, name: typed }: NewProd
     if (!isName(name)) return "name not allowed";
 
     const { rowCount } = await client.query(
-      "insert into products (slug, name) values ($1, $2) on conflict (slug) do nothing",
+      "insert into products (slug, name) values ($1, $2) on conflict do nothing",
       [slug, name],
     );
-    if (rowCount === 0) return "address taken";
+    if (rowCount === 0) {
+      const sameSlug = await client.query("select from products where slug = $1", [slug]);
+      return sameSlug.rowCount === 0 ? "name taken" : "address taken";
+    }
     await writeLog(client, by, `added the product ${nameOf({ name, slug })}`);
     return "added";
   });
@@ -105,6 +108,12 @@ export function renameProduct(database: Pool, change: Change & { name: string })
     const name = change.name.trim();
     if (!isName(name)) return "name not allowed";
     if (name === product.name) return "renamed";
+
+    const { rowCount } = await client.query(
+      "select from products where lower(name) = lower($1) and id <> $2",
+      [name, product.id],
+    );
+    if (rowCount !== 0) return "name taken";
 
     await client.query("update products set name = $2 where id = $1", [product.id, name]);
     const action = `changed the name of the product ${product.slug} from ${product.name} to ${name}`;

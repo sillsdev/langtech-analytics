@@ -51,6 +51,9 @@ export default async function ProductPage({
             <Tokens product={product.slug} tokens={tokens} />
             <section className="panel">
               <h2>Name</h2>
+              {again === "name-taken" && (
+                <p className="missing">Another product has this name. Choose another one.</p>
+              )}
               {again === "name" && (
                 <p className="missing">Write a name of 1 to 100 characters, on one line.</p>
               )}

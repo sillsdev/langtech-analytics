@@ -13,7 +13,8 @@ export const metadata: Metadata = { title: "Products" };
 type Products = NonNullable<Awaited<ReturnType<typeof loadProducts>>>["products"];
 
 const problems = new Map([
-  ["taken", "Another product has this name for web addresses. Choose another one."],
+  ["name-taken", "Another product has this name. Choose another one."],
+  ["address-taken", "Another product has this name for web addresses. Choose another one."],
   ["address", "Use only small letters and digits, with a hyphen between words."],
   ["name", "Write a name of 1 to 100 characters, on one line."],
 ]);
@@ -29,7 +30,14 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
     <>
       <Header signedIn={{ name, roles, current: "Products" }} />
       <main>
-        <h1>Products</h1>
+        <div>
+          <h1>Products</h1>
+          <p className="quiet">
+            {found.mayManage
+              ? "Add products, manage their tokens and choose which metrics they send"
+              : "Choose which metrics each product has to send"}
+          </p>
+        </div>
         {found.products.length === 0 ? (
           <p>There are no products yet.</p>
         ) : (

@@ -24,7 +24,9 @@ export async function addProductAction(form: FormData) {
     case "added":
       return redirect(`/products/${slug}`);
     case "address taken":
-      return redirect("/products?again=taken");
+      return redirect("/products?again=address-taken");
+    case "name taken":
+      return redirect("/products?again=name-taken");
     case "address not allowed":
       return redirect("/products?again=address");
     case "name not allowed":
@@ -36,7 +38,12 @@ export async function renameProductAction(form: FormData) {
   const change = await readChange(form);
   const outcome = await renameProduct(database(), { ...change, name: readField(form, "name") });
   if (outcome === "refused") notFound();
-  redirect(`/products/${change.product}${outcome === "renamed" ? "" : "?again=name"}`);
+  const again = {
+    renamed: "",
+    "name taken": "?again=name-taken",
+    "name not allowed": "?again=name",
+  };
+  redirect(`/products/${change.product}${again[outcome]}`);
 }
 
 export async function changeSettingsAction(form: FormData) {

@@ -34,7 +34,7 @@ describe("a product", () => {
   it.each(["Maple", "ma ple", "maple/x", "-maple", ""])(
     "can't have '%s' in its address",
     async (slug) => {
-      await expect(addProduct(database, { slug, name: "Maple" })).rejects.toThrow();
+      await expect(addProduct(database, { slug, name: "Other" })).rejects.toThrow();
     },
   );
 });
