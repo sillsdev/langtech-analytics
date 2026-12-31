@@ -10,11 +10,11 @@ export const metadata: Metadata = { title: "Metric definitions" };
 const sent = api.components.schemas.Metrics.properties;
 
 export default async function MetricDefinitionsPage() {
-  const { name } = await requirePerson(database());
+  const { name, roles } = await requirePerson(database());
 
   return (
     <>
-      <Header signedIn={{ name, current: "Metric definitions" }} />
+      <Header signedIn={{ name, roles, current: "Metric definitions" }} />
       <main>
         <div>
           <h1>Metric definitions</h1>

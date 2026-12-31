@@ -363,13 +363,36 @@ td .badge {
   max-width: 40rem;
 }
 
-.field input {
+.field input,
+select {
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: var(--surface);
   color: inherit;
   font: inherit;
+}
+
+/* A row for each metric, as wide as its words, so that a name stays close to its setting. */
+.settings {
+  width: auto;
+}
+
+.settings tr {
+  border: 0;
+}
+
+.settings :is(th, td) {
+  padding: 0.25rem 1.5rem 0.25rem 0;
+}
+
+.token {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-quiet);
+  overflow-wrap: anywhere;
+  user-select: all;
 }
 
 .notice {

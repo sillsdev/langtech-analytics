@@ -24,7 +24,7 @@ export default async function OverviewPage({ params }: PageProps<"/review/[quart
 
   return (
     <>
-      <Header signedIn={{ name, current: "Review" }} />
+      <Header signedIn={{ name, roles, current: "Review" }} />
       <main>
         <div className="title">
           <div>

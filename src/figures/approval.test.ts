@@ -31,7 +31,7 @@ function period(address: string): Period {
 }
 
 async function senderFor(product: string) {
-  const token = await checkToken(database, await createToken(database, product));
+  const token = await checkToken(database, (await createToken(database, product)).token);
   if (!token) throw new Error("The token is not valid.");
   const sender = { productId: token.productId, tokenId: token.id };
   return (address: string, figures: Figures) =>

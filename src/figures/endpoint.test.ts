@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { atEveryMoment, testDatabase } from "@/database/testing";
 import { addPerson, giveRole } from "@/people/people";
-import { addProduct, createToken, listTokens, withdrawToken } from "@/products/products";
+import { addProduct, createToken, withdrawToken } from "@/products/products";
 import { approveAsDepartment, approveAsOwner } from "./approve";
 import { getFigures, putFigures } from "./endpoint";
 import { loadReview } from "./review";
@@ -11,12 +11,13 @@ const october = "maple/month/2026-10";
 
 const database = await testDatabase();
 let token: string;
+let tokenId: number;
 
 beforeEach(async () => {
   await database.query("truncate products cascade");
   await addProduct(database, { slug: "maple", name: "Maple" });
   await addProduct(database, { slug: "birch", name: "Birch" });
-  token = await createToken(database, "maple");
+  ({ id: tokenId, token } = await createToken(database, "maple"));
 });
 
 interface Options {
@@ -44,11 +45,7 @@ function get(path: string, options: Options = {}) {
 }
 
 /** Withdraws the token that `put` and `get` send. */
-async function withdrawSentToken() {
-  const [listed] = await listTokens(database, "maple");
-  if (!listed) throw new Error("The token is not in the list.");
-  await withdrawToken(database, listed.id);
-}
+const withdrawSentToken = () => withdrawToken(database, tokenId);
 
 async function submissions(): Promise<number> {
   return (await database.query("select from submissions")).rowCount ?? 0;
@@ -128,11 +125,14 @@ describe("sending a period again", () => {
   it("remembers which token sent which figures", async () => {
     await put(october, { metrics: { active_users: 42 } });
     const next = await createToken(database, "maple");
-    await put(october, { metrics: { active_users: 40 } }, { authorization: `Bearer ${next}` });
+    await put(
+      october,
+      { metrics: { active_users: 40 } },
+      { authorization: `Bearer ${next.token}` },
+    );
 
-    const tokens = await listTokens(database, "maple");
     const { rows } = await database.query("select token_id from submissions order by id");
-    expect(rows).toEqual(tokens.map(({ id }) => ({ token_id: id })));
+    expect(rows).toEqual([{ token_id: tokenId }, { token_id: next.id }]);
   });
 
   it("changes nothing when the figures are the same", async () => {
@@ -222,7 +222,7 @@ it("a token never reaches the figures of another product that got its old slug",
   expect(await (await get("acer/month/2026-10")).json()).toMatchObject({
     metrics: { active_users: 42 },
   });
-  const authorization = `Bearer ${await createToken(database, "maple")}`;
+  const authorization = `Bearer ${(await createToken(database, "maple")).token}`;
   expect((await get(october, { authorization })).status).toBe(404);
 });
 

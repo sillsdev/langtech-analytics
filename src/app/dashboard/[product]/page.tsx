@@ -40,7 +40,7 @@ export default async function ProductDashboardPage({
 
   return (
     <>
-      <Header signedIn={{ name: person, current: "Dashboard" }} />
+      <Header signedIn={{ name: person, roles, current: "Dashboard" }} />
       <main>
         <div className="title">
           <h1>{product.name}</h1>

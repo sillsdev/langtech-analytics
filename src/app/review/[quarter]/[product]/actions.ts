@@ -1,6 +1,7 @@
 "use server";
 
 import { notFound, redirect } from "next/navigation";
+import { readField } from "@/app/form";
 import { database } from "@/database/database";
 import {
   approveAsDepartment,
@@ -24,14 +25,14 @@ export async function approveAsDepartmentAction(form: FormData) {
 
 export async function reopenAction(form: FormData) {
   const request = await readDecision(form);
-  const reason = read(form, "reason");
-  const finalSince = read(form, "finalSince");
+  const reason = readField(form, "reason");
+  const finalSince = readField(form, "finalSince");
   showResult(request, await reopen(database(), { ...request, reason, finalSince }));
 }
 
 const readApproval = async (form: FormData) => ({
   ...(await readDecision(form)),
-  upTo: Number(read(form, "upTo")),
+  upTo: Number(readField(form, "upTo")),
 });
 
 async function readDecision(form: FormData) {
@@ -39,15 +40,10 @@ async function readDecision(form: FormData) {
   return {
     by: email,
     roles,
-    product: read(form, "product"),
-    quarter: read(form, "quarter"),
+    product: readField(form, "product"),
+    quarter: readField(form, "quarter"),
     now: new Date(),
   };
-}
-
-function read(form: FormData, name: string): string {
-  const value = form.get(name);
-  return typeof value === "string" ? value : notFound();
 }
 
 /** What the address says after each outcome, so that the page can explain it. */

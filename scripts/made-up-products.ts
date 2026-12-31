@@ -104,7 +104,7 @@ export async function addMadeUpProducts() {
 }
 
 async function senderFor(slug: string) {
-  const token = await checkToken(database(), await createToken(database(), slug));
+  const token = await checkToken(database(), (await createToken(database(), slug)).token);
   if (!token) throw new Error(`There is no token for ${slug}.`);
   const sender = { productId: token.productId, tokenId: token.id };
   return (period: Period, figures: Figures) => storeFigures(database(), sender, period, figures);

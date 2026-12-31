@@ -1,11 +1,18 @@
 import Link from "next/link";
+import { mayChangeSettings, type Role } from "@/people/permissions";
 import { signOutAction } from "./sign-in/actions";
 
-const pages = { Review: "/", Dashboard: "/dashboard", "Metric definitions": "/metric-definitions" };
+const pages = {
+  Review: "/",
+  Dashboard: "/dashboard",
+  "Metric definitions": "/metric-definitions",
+  Products: "/products",
+};
 
 interface SignedIn {
   /** Who is signed in. */
   name: string;
+  roles: Role[];
   current: keyof typeof pages;
 }
 
@@ -26,15 +33,17 @@ export function Header({ signedIn }: { signedIn?: SignedIn }) {
         <>
           <nav aria-label="Main">
             {/* Current is "true" and not "page", because Review is also current on the pages below it. */}
-            {Object.entries(pages).map(([page, address]) => (
-              <Link
-                key={page}
-                href={address}
-                aria-current={page === signedIn.current ? "true" : undefined}
-              >
-                {page}
-              </Link>
-            ))}
+            {Object.entries(pages)
+              .filter(([page]) => page !== "Products" || mayChangeSettings(signedIn.roles))
+              .map(([page, address]) => (
+                <Link
+                  key={page}
+                  href={address}
+                  aria-current={page === signedIn.current ? "true" : undefined}
+                >
+                  {page}
+                </Link>
+              ))}
           </nav>
           <form action={signOutAction}>
             <span>{signedIn.name}</span>

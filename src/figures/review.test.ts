@@ -24,7 +24,7 @@ beforeEach(async () => {
 async function send(product: string, address: string, figures: Figures) {
   const [kind = "", text = ""] = address.split("/");
   const read = parsePeriod(kind, text);
-  const token = await checkToken(database, await createToken(database, product));
+  const token = await checkToken(database, (await createToken(database, product)).token);
   if ("problem" in read || !token) throw new Error(`Can't send ${address}.`);
   const sender = { productId: token.productId, tokenId: token.id };
   await storeFigures(database, sender, read.period, figures);

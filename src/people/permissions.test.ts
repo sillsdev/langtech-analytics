@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  mayChangeSettings,
   mayApproveAsOwner,
   mayApproveAsDepartment,
   mayManage,
@@ -19,18 +20,19 @@ const administrator: Role[] = [{ role: "administrator" }];
 
 describe("what each role may do", () => {
   it.each([
-    // roles, sees figures, approves as owner, approves as department and reopens, manages
-    ["staff without a role", staff, false, false, false, false],
-    ["a team member", member, true, false, false, false],
-    ["an owner", owner, true, true, false, false],
-    ["an approver", approver, true, true, true, false],
-    ["an administrator", administrator, true, false, false, true],
-  ])("%s", (_, roles, figures, asOwner, asDepartment, manage) => {
+    // roles, sees figures, approves as owner, approves as department and reopens, manages, settings
+    ["staff without a role", staff, false, false, false, false, false],
+    ["a team member", member, true, false, false, false, false],
+    ["an owner", owner, true, true, false, false, false],
+    ["an approver", approver, true, true, true, false, true],
+    ["an administrator", administrator, true, false, false, true, true],
+  ])("%s", (_, roles, figures, asOwner, asDepartment, manage, settings) => {
     expect(maySeeFigures(roles, maple)).toBe(figures);
     expect(mayApproveAsOwner(roles, maple)).toBe(asOwner);
     expect(mayApproveAsDepartment(roles)).toBe(asDepartment);
     expect(mayReopen(roles)).toBe(asDepartment);
     expect(mayManage(roles)).toBe(manage);
+    expect(mayChangeSettings(roles)).toBe(settings);
   });
 
   it.each([

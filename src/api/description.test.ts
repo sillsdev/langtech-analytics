@@ -20,7 +20,7 @@ let token: string;
 
 beforeAll(async () => {
   await addProduct(database, { slug: "scriptureforge", name: "Scripture Forge" });
-  token = await createToken(database, "scriptureforge");
+  ({ token } = await createToken(database, "scriptureforge"));
 });
 
 function send(

@@ -29,8 +29,8 @@ possible with `pnpm dev`; nobody can sign in to the built site yet.
 `private/example-data.sql`, which Git ignores, and the command loads that instead. Add `--replace` to
 empty your database first.
 
-`pnpm products` shows how to add a product and make a token for it, and `pnpm people` how to make the
-first administrator.
+`pnpm people` shows how to make the first administrator, who can add products and make tokens for them on
+the page Products.
 
 `pnpm check` runs formatting, linting, types, tests and the build. A pull request must pass it, and
 is also scanned for secrets, weak packages and unsafe code. The tests make their own databases in
@@ -43,7 +43,7 @@ the Postgres from Docker, and remove them again.
 | `src/app/`                           | Pages and endpoints                                       |
 | `src/figures/`                       | Sending, storing, reading and approving figures           |
 | `src/periods/`                       | The rules for days, weeks, months and quarters            |
-| `src/products/`                      | Products and their tokens                                 |
+| `src/products/`                      | Products, their tokens and which metrics they send        |
 | `src/people/`                        | People, their roles, signing in and what each role may do |
 | `src/database/`                      | The connection to the database, and running migrations    |
 | `migrations/`                        | The SQL that makes the tables                             |

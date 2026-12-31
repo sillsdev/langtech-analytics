@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import { transaction } from "@/database/database";
-import { writeLog } from "@/people/log";
+import { isPlainLine, writeLog } from "@/people/log";
 import { rolesOf } from "@/people/people";
 import {
   mayApproveAsDepartment,
@@ -102,7 +102,7 @@ export async function reopen(
   const review = await loadReview(database, request);
   if (!review?.approval.mayReopen) return "refused";
   const reason = request.reason.trim();
-  if (!isReason(reason)) return "reason refused";
+  if (!isPlainLine(reason, 500)) return "reason refused";
 
   const { product, period } = review;
   return decide(database, review, request.by, mayReopen, async (client, state) => {
@@ -119,14 +119,6 @@ export async function reopen(
     return "reopened";
   });
 }
-
-/**
- * Something that people can see, on one line and in one direction, so that nobody can make the log look
- * different from what it says.
- */
-const isReason = (text: string) =>
-  /^[^\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]{1,500}$/u.test(text) &&
-  /[^\s\p{Default_Ignorable_Code_Point}]/u.test(text);
 
 /** Decides about a quarter while nothing else can change it, when this person may do so at that moment. */
 function decide<Result>(
