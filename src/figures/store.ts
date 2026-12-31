@@ -14,14 +14,16 @@ import { currentFigures, figuresBetween, keepMetrics, listMetrics } from "./stor
 export type Stored = "stored" | "token withdrawn" | "final" | { problem: string };
 
 /**
- * Stores what a product sent for a period. Earlier figures are kept, but no longer count. Unless the
- * answer is "stored", nothing changed.
+ * Stores what a product sent for a period. This replaces the figures that counted, or with "add" only
+ * those of the metrics that it sent. Earlier figures are kept, but no longer count. Unless the answer is
+ * "stored", nothing changed.
  */
 export async function storeFigures(
   database: Pool,
   { productId, tokenId }: Sender,
   period: Period,
   sent: Figures,
+  way: "replace" | "add" = "replace",
 ): Promise<Stored> {
   return transaction(database, async (client) => {
     await keepMetrics(client);
@@ -41,8 +43,9 @@ export async function storeFigures(
     if (problem !== undefined) return { problem };
 
     const current = await currentFigures(client, productId, period);
-    if (current && sameFigures(current, sent)) return "stored";
-    if (await changesFinalQuarter(client, metrics, productId, period, sent)) return "final";
+    const figures = way === "add" ? { ...current, ...sent } : sent;
+    if (current && sameFigures(current, figures)) return "stored";
+    if (await changesFinalQuarter(client, metrics, productId, period, figures)) return "final";
 
     await client.query(
       `with submission as (
@@ -51,9 +54,9 @@ export async function storeFigures(
         returning id
       )
       insert into figures (submission_id, metric, value)
-      select submission.id, sent.key, sent.value::bigint
-      from submission, json_each_text($5) as sent`,
-      [productId, period.kind, period.firstDay, tokenId, JSON.stringify(sent)],
+      select submission.id, figure.key, figure.value::bigint
+      from submission, json_each_text($5) as figure`,
+      [productId, period.kind, period.firstDay, tokenId, JSON.stringify(figures)],
     );
     return "stored";
   });

@@ -78,7 +78,7 @@
         "operationId": "putFigures",
         "tags": ["Figures"],
         "summary": "Send the figures for a period",
-        "description": "Replaces all figures that the product sent for this period, so include every metric. Leave a metric out when you don't have it, and send 0 only when the count really is zero. Earlier figures are kept. Sending the same figures again changes nothing, so a retry is safe. Once the department has approved a quarter, figures that would change it are refused.",
+        "description": "Replaces all figures that the product sent for this period, so include every metric, or use PATCH to change only some. Leave a metric out when you don't have it, and send 0 only when the count really is zero. Earlier figures are kept. Sending the same figures again changes nothing, so a retry is safe. Once the department has approved a quarter, figures that would change it are refused.",
         "requestBody": {
           "required": true,
           "description": "At most 16 KB.",
@@ -121,6 +121,158 @@
                     "active_projects": 18,
                     "new_projects": 3,
                     "languages": 15
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid JSON, or the period is not valid or has not ended yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "This period has not ended yet. Periods run in UTC."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token is missing, wrong or withdrawn.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "The kind of token to send.",
+                "schema": {
+                  "type": "string",
+                  "const": "Bearer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "Send a valid product token."
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token belongs to another product.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "This token belongs to another product."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This would change a figure of a quarter that is final, because the department approved it. Nothing is stored. An approver can reopen the quarter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "This changes FY27Q1, which is final. Ask an approver to reopen it."
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request is larger than 16 KB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "The request is too large."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The product has no metric with this name, or a value is not a whole number of 0 or more. Nothing is stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "The value of downloads must be a whole number of 0 or more."
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Something went wrong on our side. It is safe to send the request again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "problem": "Something went wrong on our side."
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchFigures",
+        "tags": ["Figures"],
+        "summary": "Add or update some figures for a period",
+        "description": "Changes only the metrics that you send, and keeps the others that the product sent for this period. It also works when nothing was sent for the period yet. Several systems can each send their own metrics, also at the same moment. Leave a metric out when you don't have it, and send 0 only when the count really is zero. To remove a figure, use PUT and leave it out. Sending the same figures again changes nothing, so a retry is safe. Once the department has approved a quarter, figures that would change it are refused.",
+        "requestBody": {
+          "required": true,
+          "description": "At most 16 KB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["metrics"],
+                "additionalProperties": false,
+                "properties": {
+                  "metrics": {
+                    "$ref": "#/components/schemas/Metrics"
+                  }
+                }
+              },
+              "example": {
+                "metrics": {
+                  "downloads": 120
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "All figures that count now for this period, also those that were sent before.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredFigures"
+                },
+                "example": {
+                  "product": "scriptureforge",
+                  "period": "month/2026-10",
+                  "metrics": {
+                    "active_users": 42,
+                    "active_projects": 18,
+                    "new_projects": 3,
+                    "languages": 15,
+                    "downloads": 120
                   }
                 }
               }

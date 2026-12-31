@@ -99,7 +99,7 @@ describe("signing in to the built site", () => {
 describe("the API in the built site", () => {
   const path = "/v1/products/maple/figures/month/2026-10";
 
-  it.each(["GET", "PUT"])("refuses a %s request without a token", async (method) => {
+  it.each(["GET", "PUT", "PATCH"])("refuses a %s request without a token", async (method) => {
     const response = await fetch(address + path, { method });
 
     expect(response.status).toBe(401);
@@ -129,7 +129,7 @@ describe("the API in the built site", () => {
     expect(policy).toBe("default-src 'none'; frame-ancestors 'none'");
   });
 
-  it.each(["POST", "PATCH", "DELETE"])("has no %s request", async (method) => {
+  it.each(["POST", "DELETE"])("has no %s request", async (method) => {
     expect((await fetch(address + path, { method })).status).toBe(405);
   });
 });

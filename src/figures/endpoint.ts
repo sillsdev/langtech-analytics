@@ -26,11 +26,19 @@ interface Address {
 const maxBytes = 16 * 1024;
 
 /** A product sends its figures for a period. They replace the ones it sent before. */
-export async function putFigures(
+export const putFigures = (request: Request, address: Address, database: Pool, now: Date) =>
+  takeFigures(request, address, database, now, "replace");
+
+/** A product adds figures to a period, or updates some. The others for that period stay. */
+export const patchFigures = (request: Request, address: Address, database: Pool, now: Date) =>
+  takeFigures(request, address, database, now, "add");
+
+async function takeFigures(
   request: Request,
   address: Address,
   database: Pool,
   now: Date,
+  way: "replace" | "add",
 ): Promise<Response> {
   const access = await checkAccess(request, address.product, database);
   if ("refusal" in access) return access.refusal;
@@ -48,7 +56,7 @@ export async function putFigures(
   const sent = parseFigures(body);
   if ("problem" in sent) return problem(422, sent.problem);
 
-  const done = await storeFigures(database, access.sender, read.period, sent.figures);
+  const done = await storeFigures(database, access.sender, read.period, sent.figures, way);
   if (done === "token withdrawn") return refuseToken();
   if (done === "final") {
     const quarter = quarterName(quarterOf(new Date(read.period.firstDay)));

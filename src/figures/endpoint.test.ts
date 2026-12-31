@@ -3,7 +3,7 @@ import { atEveryMoment, testDatabase } from "@/database/testing";
 import { addPerson, giveRole } from "@/people/people";
 import { addProduct, createToken, withdrawToken } from "@/products/products";
 import { approveAsDepartment, approveAsOwner } from "./approve";
-import { getFigures, putFigures } from "./endpoint";
+import { getFigures, patchFigures, putFigures } from "./endpoint";
 import { loadReview } from "./review";
 
 const now = new Date("2026-11-05T12:00:00Z");
@@ -40,11 +40,16 @@ function put(path: string, body: unknown, options: Options = {}) {
   return putFigures(request("PUT", text, options), address(path), database, now);
 }
 
+function patch(path: string, body: unknown, options: Options = {}) {
+  const text = typeof body === "string" ? body : JSON.stringify(body);
+  return patchFigures(request("PATCH", text, options), address(path), database, now);
+}
+
 function get(path: string, options: Options = {}) {
   return getFigures(request("GET", null, options), address(path), database);
 }
 
-/** Withdraws the token that `put` and `get` send. */
+/** Withdraws the token that `put`, `patch` and `get` send. */
 const withdrawSentToken = () => withdrawToken(database, tokenId);
 
 async function submissions(): Promise<number> {
@@ -155,6 +160,81 @@ describe("sending a period again", () => {
     for (const active_users of [42, 40, 42]) await put(october, { metrics: { active_users } });
 
     expect(await (await get(october)).json()).toMatchObject({ metrics: { active_users: 42 } });
+  });
+});
+
+describe("adding figures to a period", () => {
+  const metricsOf = async (path: string) =>
+    ((await (await get(path)).json()) as { metrics: unknown }).metrics;
+
+  it("updates the ones it sends, adds new ones and keeps the others", async () => {
+    await put(october, { metrics: { active_users: 42, downloads: 5 } });
+
+    const response = await patch(october, { metrics: { downloads: 0, languages: 15 } });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      product: "maple",
+      period: "month/2026-10",
+      metrics: { active_users: 42, downloads: 0, languages: 15 },
+    });
+    expect(await metricsOf(october)).toEqual({ active_users: 42, downloads: 0, languages: 15 });
+  });
+
+  it("works for a period without figures, and leaves other periods alone", async () => {
+    await put("maple/quarter/FY26Q4", { metrics: { downloads: 5 } });
+
+    expect((await patch(october, { metrics: { languages: 15 } })).status).toBe(200);
+
+    expect(await metricsOf(october)).toEqual({ languages: 15 });
+    expect(await metricsOf("maple/quarter/FY26Q4")).toEqual({ downloads: 5 });
+  });
+
+  it("changes nothing when they are the same", async () => {
+    await put(october, { metrics: { active_users: 42, downloads: 5 } });
+
+    expect((await patch(october, { metrics: { downloads: 5 } })).status).toBe(200);
+    expect(await submissions()).toBe(1);
+  });
+
+  it("loses nothing when several systems do it at the same moment", async () => {
+    const sent = [{ downloads: 5 }, { languages: 15 }, { releases: 1 }, { installs: 7 }];
+
+    await Promise.all(sent.map((metrics) => patch(october, { metrics })));
+
+    expect(await metricsOf(october)).toEqual({
+      downloads: 5,
+      languages: 15,
+      releases: 1,
+      installs: 7,
+    });
+  });
+
+  it.each(['{ "downloads": null }', '{ "downloads": 1, "visits": 1 }'])(
+    "stores nothing when a part of %s is refused",
+    async (metrics) => {
+      await put(october, { metrics: { downloads: 5 } });
+
+      expect((await patch(october, `{ "metrics": ${metrics} }`)).status).toBe(422);
+      expect(await metricsOf(october)).toEqual({ downloads: 5 });
+    },
+  );
+
+  it("remembers which token sent which figures, and the last one for the whole set", async () => {
+    await put(october, { metrics: { downloads: 5 } });
+    const next = await createToken(database, "maple");
+    const authorization = `Bearer ${next.token}`;
+    await patch(october, { metrics: { languages: 15 } }, { authorization });
+
+    const { rows } = await database.query(
+      `select token_id, array_agg(metric order by metric) as metrics
+      from submissions join figures on submission_id = id
+      group by id order by id`,
+    );
+    expect(rows).toEqual([
+      { token_id: tokenId, metrics: ["downloads"] },
+      { token_id: next.id, metrics: ["downloads", "languages"] },
+    ]);
   });
 });
 
@@ -346,6 +426,45 @@ describe("the status of a quarter", () => {
     await approveAsOwner(database, { ...(await seen()), acceptsMissing: true });
 
     expect(await statusOf(await put(quarter, { metrics: { releases: 2 } }))).toBe("draft");
+  });
+
+  it("stays when figures are added that are the same, and is a draft again when one is new", async () => {
+    await approveAsOwner(database, { ...(await seen()), acceptsMissing: true });
+
+    expect(await statusOf(await patch(quarter, { metrics: { releases: 1 } }))).toBe(
+      "owner_approved",
+    );
+    expect(await statusOf(await patch(quarter, { metrics: { languages: 3 } }))).toBe("draft");
+  });
+
+  it.each(["quarter/FY26Q4", "month/2026-09"])(
+    "stays when it is final, and adding a figure to %s gives 409",
+    async (period) => {
+      await put("maple/month/2026-07", { metrics: { downloads: 1 } });
+      await put("maple/month/2026-08", { metrics: { downloads: 1 } });
+      await approveAsOwner(database, { ...(await seen()), acceptsMissing: true });
+      await approveAsDepartment(database, await seen());
+      const before = await submissions();
+
+      expect((await patch(`maple/${period}`, { metrics: { downloads: 3 } })).status).toBe(409);
+      expect(await statusOf(await patch(quarter, { metrics: { releases: 1 } }))).toBe(
+        "department_approved",
+      );
+      expect(await submissions()).toBe(before);
+    },
+  );
+
+  it("stays when it is final, and a month gets a figure that doesn't add up to a quarter", async () => {
+    for (const month of ["2026-07", "2026-08", "2026-09"]) {
+      await put(`maple/month/${month}`, { metrics: { downloads: 1 } });
+    }
+    await approveAsOwner(database, { ...(await seen()), acceptsMissing: true });
+    await approveAsDepartment(database, await seen());
+
+    const added = await patch("maple/month/2026-09", { metrics: { languages: 3 } });
+
+    expect(added.status).toBe(200);
+    expect(await statusOf(await get(quarter))).toBe("department_approved");
   });
 
   it("stays when it is final, and a change gives 409", async () => {
