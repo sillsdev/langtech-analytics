@@ -4,7 +4,8 @@ Collects usage totals from SIL Language Technology products, lets product owners
 them, and shows them in dashboards. It replaces a spreadsheet that teams fill in by hand.
 
 The project is at the start: products can send their figures, and their owner and the
-department can approve them. The dashboards come next.
+department can approve them. The people who review the figures of a product can also see how it develops
+on a dashboard. More dashboards come later.
 
 ## Run it
 

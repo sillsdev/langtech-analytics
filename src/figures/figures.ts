@@ -23,6 +23,10 @@ export const quarterMetrics = metrics.flatMap((metric): QuarterMetric[] =>
   metric === "active_users" ? [metric, monthlyAverage] : [metric],
 );
 
+/** The metric that a product sends for this one, which is another one only for the average. */
+export const sentMetric = (metric: QuarterMetric): Metric =>
+  metric === monthlyAverage ? "active_users" : metric;
+
 interface Details {
   name: string;
   /** What the metric tells us about. */

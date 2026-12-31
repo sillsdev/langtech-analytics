@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Pool } from "pg";
+import { maySeeFigures, type Role } from "@/people/permissions";
 
 export async function addProduct(database: Pool, product: { slug: string; name: string }) {
   await database.query("insert into products (slug, name) values ($1, $2)", [
@@ -20,6 +21,10 @@ export async function listProducts(database: Pool): Promise<Product[]> {
   );
   return rows;
 }
+
+/** The products whose figures someone with these roles may see. */
+export const listVisibleProducts = async (database: Pool, roles: Role[]) =>
+  (await listProducts(database)).filter(({ id }) => maySeeFigures(roles, id));
 
 /**
  * Makes a token that lets its holder send and read the figures of one product. It can't be shown
