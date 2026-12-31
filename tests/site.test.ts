@@ -69,12 +69,15 @@ describe("signing in to the built site", () => {
     },
   );
 
-  it.each(["/review/FY27Q1", "/review/FY27Q1/maple"])("is needed for %s", async (path) => {
-    const response = await fetch(`${address}${path}`, { redirect: "manual" });
+  it.each(["/review/FY27Q1", "/review/FY27Q1/maple", "/metric-definitions"])(
+    "is needed for %s",
+    async (path) => {
+      const response = await fetch(`${address}${path}`, { redirect: "manual" });
 
-    expect(response.status).toBe(307);
-    expect(response.headers.get("Location")).toBe("/sign-in");
-  });
+      expect(response.status).toBe(307);
+      expect(response.headers.get("Location")).toBe("/sign-in");
+    },
+  );
 
   it("does not offer a choice of people", async () => {
     const page = await (await fetch(`${address}/sign-in`)).text();

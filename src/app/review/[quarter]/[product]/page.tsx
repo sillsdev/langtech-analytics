@@ -33,7 +33,7 @@ export default async function ReviewPage({
 
   return (
     <>
-      <Header name={name} />
+      <Header signedIn={{ name, current: "Review" }} />
       <main>
         <nav aria-label="Breadcrumb" className="breadcrumb">
           <Link href={`/review/${quarter}`}>← Review</Link>

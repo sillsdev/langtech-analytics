@@ -160,6 +160,8 @@ header img {
 }
 
 header nav {
+  display: flex;
+  gap: 1.5rem;
   flex-grow: 1;
   align-self: stretch;
 }
@@ -167,13 +169,15 @@ header nav {
 header nav a {
   display: flex;
   align-items: center;
-  width: fit-content;
-  height: 100%;
   min-height: 3rem;
   border-top: 3px solid transparent;
-  border-bottom: 3px solid var(--light-blue);
+  border-bottom: 3px solid transparent;
   font-weight: 600;
   text-decoration: none;
+}
+
+header nav a[aria-current] {
+  border-bottom-color: var(--light-blue);
 }
 
 header form {

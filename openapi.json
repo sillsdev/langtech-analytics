@@ -340,7 +340,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991,
-            "description": "People who used the product at least once. Signed-in users where possible, otherwise the product's own approximation."
+            "description": "People who used the product at least once. Signed-in users where possible, otherwise an approximation, such as the number of devices."
           },
           "active_projects": {
             "type": "integer",
@@ -370,7 +370,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991,
-            "description": "Downloads."
+            "description": "Downloads of the product."
           },
           "installs": {
             "type": "integer",
