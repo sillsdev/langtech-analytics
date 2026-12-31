@@ -1,14 +1,16 @@
 import type { Pool } from "pg";
 import { transaction } from "@/database/database";
 import { writeLog } from "@/people/log";
+import { rolesOf } from "@/people/people";
 import { mayApproveAsDepartment, mayApproveAsOwner, type Role } from "@/people/permissions";
 import { quarterName } from "@/periods/period";
 import { approvalStates } from "./approval";
 import { loadReview, type Review } from "./review";
 
 interface Approval {
-  /** Who approves, for the log. */
+  /** The email address of who approves. */
   by: string;
+  /** The roles that decide what this person sees. Whether they may approve is looked up again. */
   roles: Role[];
   /** The product and the quarter as they were typed in the address. */
   product: string;
@@ -29,8 +31,7 @@ export async function approveAsOwner(
   },
 ): Promise<Outcome> {
   const review = await loadReview(database, approval);
-  if (!review || !mayApproveAsOwner(approval.roles, review.product.id)) return "refused";
-  if (!review.ended || review.approval.status === "nothing received") return "refused";
+  if (!review?.ended || review.approval.status === "nothing received") return "refused";
   if (review.missing.length > 0 && !approval.acceptsMissing) return "figures missing";
   return approve(database, "owner", review, approval);
 }
@@ -38,8 +39,7 @@ export async function approveAsOwner(
 /** Allows the figures of a product in a quarter to be shown outside SIL. Only after the owner. */
 export async function approveAsDepartment(database: Pool, approval: Approval): Promise<Outcome> {
   const review = await loadReview(database, approval);
-  if (!review || !mayApproveAsDepartment(approval.roles)) return "refused";
-  return approve(database, "department", review, approval);
+  return review ? approve(database, "department", review, approval) : "refused";
 }
 
 function approve(
@@ -51,6 +51,13 @@ function approve(
   return transaction(database, async (client) => {
     // New figures wait for this, so that nobody approves something that they didn't see.
     await client.query("select from products where id = $1 for update", [product.id]);
+
+    // Only now, because someone can lose their role while this waits.
+    const roles = await rolesOf(client, by);
+    const mayApprove =
+      level === "owner" ? mayApproveAsOwner(roles, product.id) : mayApproveAsDepartment(roles);
+    if (!mayApprove) return "refused";
+
     const state = (await approvalStates(client, [product.id]))
       .get(product.id)
       ?.get(period.firstDay);

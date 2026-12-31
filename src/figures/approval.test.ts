@@ -40,6 +40,21 @@ async function send(product: string, address: string, figures: Figures) {
 const review = (roles = approver, product = "maple", quarter = "FY27Q1") =>
   loadReview(database, { roles, product, quarter, now });
 
+/** Gives someone these roles and no others. Not with giveRole, because that writes in the log. */
+async function setRoles(email: string, roles: Role[]) {
+  await database.query("insert into people (email, name) values ($1, $1) on conflict do nothing", [
+    email,
+  ]);
+  await database.query("delete from roles");
+  for (const role of roles) {
+    await database.query(
+      `insert into roles (person_id, role, product_id)
+      select id, $2, $3 from people where email = $1`,
+      [email, role.role, "productId" in role ? role.productId : null],
+    );
+  }
+}
+
 /** An approval of what the page shows now. */
 const asShown = async () => ({
   roles: approver,
@@ -51,16 +66,19 @@ const asShown = async () => ({
 
 /** Approves as owner what the page shows now, unless the test says otherwise. */
 async function approve(change: Partial<Parameters<typeof approveAsOwner>[1]> = {}) {
-  const approval = { ...(await asShown()), by: "owen@example.org", acceptsMissing: true };
-  return approveAsOwner(database, { ...approval, ...change });
+  const shown = { ...(await asShown()), by: "owen@example.org", acceptsMissing: true };
+  const approval = { ...shown, ...change };
+  await setRoles(approval.by, approval.roles);
+  return approveAsOwner(database, approval);
 }
 
 /** The same for the department. */
 async function approveForDepartment(
   change: Partial<Parameters<typeof approveAsDepartment>[1]> = {},
 ) {
-  const approval = { ...(await asShown()), by: "petra@example.org" };
-  return approveAsDepartment(database, { ...approval, ...change });
+  const approval = { ...(await asShown()), by: "petra@example.org", ...change };
+  await setRoles(approval.by, approval.roles);
+  return approveAsDepartment(database, approval);
 }
 
 const status = async () => (await review())?.approval.status;
@@ -326,6 +344,20 @@ it("an approval by the owner shows nothing to someone without a role for the pro
     const overview = await loadOverview(database, { roles, quarter: "FY27Q1", now });
     expect(overview?.products.filter(({ name }) => name === "Maple")).toEqual([]);
   }
+});
+
+it("someone who loses their role while they approve can no longer do so", async () => {
+  await send("maple", "quarter/FY27Q1", { languages: 12 });
+  const petra = { ...(await asShown()), by: "petra@example.org" };
+
+  await setRoles(petra.by, []);
+  expect(await approveAsOwner(database, { ...petra, acceptsMissing: true })).toBe("refused");
+  expect(await status()).toBe("draft");
+
+  await approve();
+  await setRoles(petra.by, [{ role: "owner", productId: maple }]);
+  expect(await approveAsDepartment(database, petra)).toBe("refused");
+  expect(await status()).toBe("owner approved");
 });
 
 describe("the time to review", () => {
