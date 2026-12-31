@@ -24,7 +24,8 @@ hands, must not change them or make them disappear.
 
 - A product can still send days, weeks and months that change no figure of the quarter, and can always
   repeat what it sent before.
-- A team that finds a mistake has to ask an approver before it can send the right figures.
+- A team that finds a mistake has to ask an approver before it can send the right figures. The same goes
+  for a figure that was missing when the department approved, so the page says that before they do.
 - Reopening takes the figures away that were public, until both approvals are given again.
 - A reopened quarter is a draft like any other, so it can also be late.
 

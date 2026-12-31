@@ -32,7 +32,8 @@ export function Approval({ review, again }: Props) {
       )}
       {isFinal && (
         <Notice kind="good" title="This quarter is final">
-          The department approved it, so a product can’t change its figures any more.
+          The department approved it, so a product can’t change or add figures any more, unless an
+          approver reopens it.
         </Notice>
       )}
       {status === "corrected" && (
@@ -48,6 +49,8 @@ export function Approval({ review, again }: Props) {
               `${isLate ? "This review is late: it was due on" : "Review before the end of"} ${writeDay(reviewUntil)}. `}
             You approve the quarter figures in this table. The department can then check them for
             use outside SIL.
+            {missing.length > 0 &&
+              " Missing figures can still be sent until the department approves, but the quarter then needs your approval again."}
           </p>
           <form action={approveAsOwnerAction} className="approve">
             <Seen review={review} />
@@ -68,6 +71,17 @@ export function Approval({ review, again }: Props) {
           <p>
             You approve the quarter figures in this table. They may then be shown to anyone, also
             outside SIL.
+          </p>
+          <p>
+            The quarter is then final: a product can’t change or add figures, unless an approver
+            reopens it.
+            {missing.length > 0 && (
+              <strong>
+                {" "}
+                This also goes for the {missing.length} required{" "}
+                {missing.length === 1 ? "figure that is" : "figures that are"} still missing.
+              </strong>
+            )}
           </p>
           <form action={approveAsDepartmentAction} className="approve">
             <Seen review={review} />
