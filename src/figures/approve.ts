@@ -10,7 +10,7 @@ import { loadReview, type Review } from "./review";
 interface Approval {
   /** The email address of who approves. */
   by: string;
-  /** The roles that decide what this person sees. Whether they may approve is looked up again. */
+  /** The roles that this person had when they asked. They are checked again just before storing. */
   roles: Role[];
   /** The product and the quarter as they were typed in the address. */
   product: string;
@@ -31,7 +31,8 @@ export async function approveAsOwner(
   },
 ): Promise<Outcome> {
   const review = await loadReview(database, approval);
-  if (!review?.ended || review.approval.status === "nothing received") return "refused";
+  if (!review?.approval.mayApproveAsOwner) return "refused";
+  if (!review.ended || review.approval.status === "nothing received") return "refused";
   if (review.missing.length > 0 && !approval.acceptsMissing) return "figures missing";
   return approve(database, "owner", review, approval);
 }
@@ -39,7 +40,8 @@ export async function approveAsOwner(
 /** Allows the figures of a product in a quarter to be shown outside SIL. Only after the owner. */
 export async function approveAsDepartment(database: Pool, approval: Approval): Promise<Outcome> {
   const review = await loadReview(database, approval);
-  return review ? approve(database, "department", review, approval) : "refused";
+  if (!review?.approval.mayApproveAsDepartment) return "refused";
+  return approve(database, "department", review, approval);
 }
 
 function approve(
@@ -52,7 +54,7 @@ function approve(
     // New figures wait for this, so that nobody approves something that they didn't see.
     await client.query("select from products where id = $1 for update", [product.id]);
 
-    // Only now, because someone can lose their role while this waits.
+    // Again, because someone can lose their role while this waits.
     const roles = await rolesOf(client, by);
     const mayApprove =
       level === "owner" ? mayApproveAsOwner(roles, product.id) : mayApproveAsDepartment(roles);

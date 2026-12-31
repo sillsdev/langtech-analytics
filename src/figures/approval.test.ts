@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { testDatabase } from "@/database/testing";
 import type { Role } from "@/people/permissions";
 import { parsePeriod, type Period } from "@/periods/period";
@@ -45,7 +45,10 @@ async function setRoles(email: string, roles: Role[]) {
   await database.query("insert into people (email, name) values ($1, $1) on conflict do nothing", [
     email,
   ]);
-  await database.query("delete from roles");
+  await database.query(
+    "delete from roles where person_id = (select id from people where email = $1)",
+    [email],
+  );
   for (const role of roles) {
     await database.query(
       `insert into roles (person_id, role, product_id)
@@ -113,6 +116,7 @@ describe("approving a quarter", () => {
       [{ role: "owner", productId: maple + 1 }],
     ] satisfies Role[][]) {
       expect(await approve({ roles })).toBe("refused");
+      expect(await approve({ roles, acceptsMissing: false })).toBe("refused");
     }
     expect((await review())?.approval.status).toBe("draft");
     expect(await log()).toEqual([]);
@@ -346,7 +350,7 @@ it("an approval by the owner shows nothing to someone without a role for the pro
   }
 });
 
-it("someone who loses their role while they approve can no longer do so", async () => {
+it("someone who lost their role after they opened the page can no longer approve", async () => {
   await send("maple", "quarter/FY27Q1", { languages: 12 });
   const petra = { ...(await asShown()), by: "petra@example.org" };
 
@@ -358,6 +362,30 @@ it("someone who loses their role while they approve can no longer do so", async 
   await setRoles(petra.by, [{ role: "owner", productId: maple }]);
   expect(await approveAsDepartment(database, petra)).toBe("refused");
   expect(await status()).toBe("owner approved");
+});
+
+it("someone who loses their role while their approval waits can no longer approve", async () => {
+  await send("maple", "quarter/FY27Q1", { languages: 12 });
+  const petra = { ...(await asShown()), by: "petra@example.org", acceptsMissing: true };
+  await setRoles(petra.by, approver);
+  const holder = await database.connect();
+  await holder.query("begin");
+  await holder.query("select from products where id = $1 for update", [maple]);
+
+  const outcome = approveAsOwner(database, petra);
+  await vi.waitFor(async () => {
+    const { rowCount } = await database.query(
+      `select from pg_stat_activity
+      where datname = current_database() and wait_event_type = 'Lock'`,
+    );
+    expect(rowCount).toBe(1);
+  });
+  await setRoles(petra.by, []);
+  await holder.query("commit");
+  holder.release();
+
+  expect(await outcome).toBe("refused");
+  expect(await status()).toBe("draft");
 });
 
 describe("the time to review", () => {
