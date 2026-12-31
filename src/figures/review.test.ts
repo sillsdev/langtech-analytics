@@ -292,6 +292,7 @@ describe("the overview of a quarter", () => {
 
   it("shows which products have nothing in this quarter", async () => {
     await send("maple", "quarter/FY26Q4", { releases: 2 });
+    await send("birch", "week/2026-12-21", { releases: 2 }); // No figure of a quarter comes from a week.
 
     expect((await overview())?.products.map(({ status }) => status)).toEqual([
       "nothing received",

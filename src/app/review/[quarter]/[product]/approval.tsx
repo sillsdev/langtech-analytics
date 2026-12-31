@@ -62,7 +62,7 @@ export function Approval({ review, again }: { review: Review; again: boolean }) 
   );
 }
 
-/** What this person sees now, so that they can't approve anything newer. */
+/** What this person sees now, so that they can't approve other figures. */
 function Seen({ review: { product, period, approval } }: { review: Review }) {
   return (
     <>

@@ -20,5 +20,5 @@ export const writeDay = (day: string) =>
 /** Writes the months of a quarter, such as October to December 2026. */
 export function writeQuarter(quarter: Period): string {
   const [first, , last] = monthsOf(quarter) as [Period, Period, Period];
-  return `${monthName(first, "long")} to ${monthName(last, "long")} ${last.firstDay.slice(0, 4)}`;
+  return `${monthName(first)} to ${monthName(last)} ${last.firstDay.slice(0, 4)}`;
 }

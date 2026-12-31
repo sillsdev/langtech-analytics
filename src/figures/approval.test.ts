@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { testDatabase } from "@/database/testing";
+import { atEveryMoment, testDatabase } from "@/database/testing";
 import type { Role } from "@/people/permissions";
 import { daysOf, parsePeriod, periodAddress, type Period } from "@/periods/period";
 import { addProduct, checkToken, createToken, listProducts } from "@/products/products";
@@ -37,8 +37,10 @@ async function send(product: string, address: string, figures: Figures) {
   await storeFigures(database, sender, period(address), figures);
 }
 
+const asked = { roles: approver, product: "maple", quarter: "FY27Q1", now };
+
 const review = (roles = approver, product = "maple", quarter = "FY27Q1") =>
-  loadReview(database, { roles, product, quarter, now });
+  loadReview(database, { ...asked, roles, product, quarter });
 
 /** Gives someone these roles and no others. Not with giveRole, because that writes in the log. */
 async function setRoles(email: string, roles: Role[]) {
@@ -60,10 +62,7 @@ async function setRoles(email: string, roles: Role[]) {
 
 /** An approval of what the page shows now. */
 const asShown = async () => ({
-  roles: approver,
-  product: "maple",
-  quarter: "FY27Q1",
-  now,
+  ...asked,
   upTo: (await review())?.approval.newestId ?? 0,
 });
 
@@ -161,30 +160,31 @@ describe("approving a quarter", () => {
     expect((await review())?.approval.status).toBe("draft");
   });
 
+  const languagesOn = (page: Awaited<ReturnType<typeof review>>) =>
+    page?.rows.find(({ name }) => name === "Languages")?.figure.value;
+
   it("never covers figures that arrived while the page was loading", async () => {
     let languages = 12;
-    let arrived = true;
-    // Lets new figures arrive after the first query of the page, then after the second, and so on.
-    for (let moment = 1; arrived; moment++) {
-      arrived = false;
-      let queries = 0;
-      const query = async (text: string, values: unknown[]) => {
-        // eslint-disable-next-line no-restricted-syntax -- Only passes on the queries of the page.
-        const answer = await database.query(text, values);
-        if (++queries === moment) {
-          arrived = true;
-          await send("maple", "quarter/FY27Q1", { languages: ++languages });
-        }
-        return answer;
-      };
-      const busy = Object.assign(Object.create(database) as typeof database, { query });
-      const asked = { roles: approver, product: "maple", quarter: "FY27Q1", now };
+    const arrive = () => send("maple", "quarter/FY27Q1", { languages: ++languages });
+    await atEveryMoment(database, arrive, async (busy) => {
       const shown = await loadReview(busy, asked);
 
-      const value = shown?.rows.find(({ name }) => name === "Languages")?.figure.value;
-      if (value === languages) continue;
+      if (languagesOn(shown) === languages) return;
       expect(await approve({ upTo: shown?.approval.newestId ?? 0 })).toBe("figures changed");
-    }
+    });
+  });
+
+  it("never covers other figures than the page showed, also when a change is undone", async () => {
+    const arrive = () => send("maple", "quarter/FY27Q1", { languages: 99 });
+    await atEveryMoment(database, arrive, async (busy) => {
+      const shown = await loadReview(busy, asked);
+      await send("maple", "quarter/FY27Q1", { languages: 12 });
+
+      expect(await approve({ upTo: shown?.approval.newestId ?? 0 })).toBe(
+        languagesOn(shown) === 12 ? "approved" : "figures changed",
+      );
+      await database.query("truncate approvals");
+    });
   });
 
   it("still counts when something arrived that changes no figure of the quarter", async () => {

@@ -3,7 +3,8 @@
 **Status:** accepted, 31 December 2026
 
 This replaces the part of [record 6](0006-two-approvals.md) about what an approval covers, and when it
-ends. There are still two approvals, first by the owner and then by the department.
+ends. There are still two approvals, first by the owner and then by the department. It also replaces the
+line in [record 4](0004-periods.md) that days, weeks and months follow the quarter that they end in.
 
 ## Why
 
@@ -25,7 +26,8 @@ quarter is a draft again. One function, `changedFigures`, decides this.
   the quarter are the same.
 - When a correction is undone before anyone approved it, the approval counts again. Months arrive one by
   one, so a total can be different for a moment and then the same.
-- Days, weeks and months have no status in the API, and may only be shown to people with a role.
+- Days, weeks and months have no status in the API, and may only be shown to people with a role. This
+  changes `/v1`, which is only possible because no team uses it yet.
 
 ## Options we turned down
 

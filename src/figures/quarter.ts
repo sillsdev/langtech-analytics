@@ -101,7 +101,7 @@ function averageOfMonths(quarter: Period, all: Sent[]): QuarterFigure {
 
   const missing = months.filter((month) => figures([month]).length === 0);
   if (missing.length > 0) {
-    return { explanation: notSent(missing.map((month) => monthName(month, "long"))) };
+    return { explanation: notSent(missing.map(monthName)) };
   }
   return {
     value: Math.round(sum(sent) / sent.length),
@@ -117,7 +117,7 @@ function readMonth(figures: ReturnType<typeof figuresOf>, month: Period) {
   const dayCount = daysOf(month).length;
   const allDays = days.length === dayCount ? days : [];
   return {
-    name: monthName(month, "long"),
+    name: monthName(month),
     sent,
     days,
     dayCount,

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { afterAll } from "vitest";
 import { connect } from "./database";
 import { migrate } from "./migrate";
@@ -32,4 +32,35 @@ export async function testDatabase(): Promise<Pool> {
   const pool = await emptyDatabase();
   await migrate(pool);
   return pool;
+}
+
+/**
+ * Does the work again and again, while something else happens after its first query, then after its
+ * second, and so on. For work that must give a right answer whenever that happens.
+ */
+export async function atEveryMoment(
+  database: Pool,
+  event: () => Promise<unknown>,
+  work: (busy: Pool) => Promise<void>,
+) {
+  let happened = true;
+  for (let moment = 1; happened; moment++) {
+    happened = false;
+    let queries = 0;
+    const watch = <Connection extends Pool | PoolClient>(connection: Connection): Connection => {
+      const query = async (text: string, values?: unknown[]) => {
+        // eslint-disable-next-line no-restricted-syntax -- Only passes on the queries of the work.
+        const answer = await connection.query(text, values);
+        if (++queries === moment) {
+          happened = true;
+          await event();
+        }
+        return answer;
+      };
+      return Object.assign(Object.create(connection) as Connection, { query });
+    };
+    const busy = watch(database);
+    busy.connect = (async () => watch(await database.connect())) as Pool["connect"];
+    await work(busy);
+  }
 }

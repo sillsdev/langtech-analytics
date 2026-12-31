@@ -116,9 +116,9 @@ export function quarterName(quarter: Period): string {
   return `FY${year}Q${String(date.getUTCMonth() / 3 + 1)}`;
 }
 
-/** The name of a month, such as October or Oct. */
-export const monthName = ({ firstDay }: Period, length: "long" | "short") =>
-  startOf(firstDay).toLocaleString("en", { month: length, timeZone: "UTC" });
+/** The name of a month, such as October. */
+export const monthName = ({ firstDay }: Period) =>
+  startOf(firstDay).toLocaleString("en", { month: "long", timeZone: "UTC" });
 
 function startOfNext({ kind, firstDay }: Period): Date {
   const date = startOf(firstDay);

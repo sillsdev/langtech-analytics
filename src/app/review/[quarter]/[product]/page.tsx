@@ -25,7 +25,7 @@ export default async function ReviewPage({
   if (!review) notFound();
   const { product, owners, period, quarters, notApplicable, charts } = review;
   const quarter = quarterName(period);
-  const asked = (await searchParams).chart;
+  const { chart: asked, again } = await searchParams;
   const chosen = charts.find(({ metric }) => metric === asked);
   const chart = chosen ?? charts[0];
   const addressOf = (quarter: string, metric = chosen?.metric) =>
@@ -60,7 +60,7 @@ export default async function ReviewPage({
           />
         </div>
         <Completeness review={review} />
-        <Approval review={review} again={"again" in (await searchParams)} />
+        <Approval review={review} again={again !== undefined} />
         <Figures review={review} />
         {notApplicable.length > 0 && (
           <p className="quiet">Not applicable to this product: {notApplicable.join(", ")}</p>

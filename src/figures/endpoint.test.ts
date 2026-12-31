@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { testDatabase } from "@/database/testing";
+import { atEveryMoment, testDatabase } from "@/database/testing";
 import { addPerson, giveRole } from "@/people/people";
 import { addProduct, createToken, listTokens, withdrawToken } from "@/products/products";
 import { approveAsDepartment, approveAsOwner } from "./approve";
@@ -329,7 +329,7 @@ describe("the status of a quarter", () => {
     await put(quarter, { metrics: { releases: 1 } });
   });
 
-  it("says who approved it, until one of its figures changes", async () => {
+  it("says how far its approval is, until one of its figures changes", async () => {
     expect(await statusOf(await get(quarter))).toBe("draft");
 
     await approveAsOwner(database, { ...(await seen()), acceptsMissing: true });
@@ -342,6 +342,28 @@ describe("the status of a quarter", () => {
     );
 
     expect(await statusOf(await put(quarter, { metrics: { releases: 2 } }))).toBe("draft");
+  });
+
+  it("belongs to the figures in the same answer, also when others arrive", async () => {
+    await approveAsOwner(database, { ...(await seen()), acceptsMissing: true });
+    const undo = () => put(quarter, { metrics: { releases: 1 } });
+
+    await atEveryMoment(database, undo, async (busy) => {
+      await put(quarter, { metrics: { releases: 2 } });
+      const answer: unknown = await (
+        await getFigures(request("GET", null, {}), address(quarter), busy)
+      ).json();
+
+      expect([
+        {
+          product: "maple",
+          period: "quarter/FY26Q4",
+          metrics: { releases: 1 },
+          status: "owner_approved",
+        },
+        { product: "maple", period: "quarter/FY26Q4", metrics: { releases: 2 }, status: "draft" },
+      ]).toContainEqual(answer);
+    });
   });
 
   it.each(["day/2026-09-21", "week/2026-09-21", "month/2026-09"])(
