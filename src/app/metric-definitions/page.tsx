@@ -5,19 +5,19 @@ import { requirePerson } from "@/people/sign-in";
 import api from "../../../openapi.json";
 import { Header } from "../header";
 
-export const metadata: Metadata = { title: "Metrics" };
+export const metadata: Metadata = { title: "Metric definitions" };
 
 const definitions = api.components.schemas.Metrics.properties;
 
-export default async function MetricsPage() {
+export default async function MetricDefinitionsPage() {
   const { name } = await requirePerson(database());
 
   return (
     <>
-      <Header signedIn={{ name, current: "Metrics" }} />
+      <Header signedIn={{ name, current: "Metric definitions" }} />
       <main>
         <div>
-          <h1>Metrics</h1>
+          <h1>Metric definitions</h1>
           <p className="quiet">
             Every figure is a whole number: a count for one product in one period.
           </p>

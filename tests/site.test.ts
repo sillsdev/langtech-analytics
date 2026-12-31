@@ -69,7 +69,7 @@ describe("signing in to the built site", () => {
     },
   );
 
-  it.each(["/review/FY27Q1", "/review/FY27Q1/maple", "/metrics"])(
+  it.each(["/review/FY27Q1", "/review/FY27Q1/maple", "/metric-definitions"])(
     "is needed for %s",
     async (path) => {
       const response = await fetch(`${address}${path}`, { redirect: "manual" });
