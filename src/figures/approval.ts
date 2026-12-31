@@ -34,32 +34,28 @@ export async function approvalStates(
 ): Promise<Map<number, Map<string, ApprovalState>>> {
   const { rows } = await database.query<ApprovalState & { productId: number; quarter: string }>(
     `with quarters as (
-      select product_id, max(id) as newest_id, date_trunc('quarter',
-        period_first_day::timestamp + case period_kind when 'week' then interval '6 days' else '0' end
-      )::date as first_day
+      select
+        product_id,
+        date_trunc('quarter',
+          period_first_day::timestamp + case period_kind when 'week' then interval '6 days' else '0' end
+        )::date::text as quarter,
+        max(id) as newest_id,
+        max(submission_id) filter (where level = 'owner') as by_owner,
+        max(submission_id) filter (where level = 'department') as by_department
       from submissions
+      left join approvals on submission_id = id
       where product_id = any($1)
-      group by product_id, first_day
+      group by product_id, quarter
     )
     select
-      quarters.product_id as "productId", first_day::text as quarter, newest_id as "newestId",
-      by_owner as "approvedId",
+      product_id as "productId", quarter, newest_id as "newestId", by_owner as "approvedId",
       case
         when by_owner is null then 'draft'
         when by_owner < newest_id then 'corrected'
         when by_department = newest_id then 'department approved'
         else 'owner approved'
       end as status
-    from quarters
-    left join (
-      select
-        product_id, quarter_first_day,
-        max(up_to_submission_id) filter (where level = 'owner') as by_owner,
-        max(up_to_submission_id) filter (where level = 'department') as by_department
-      from approvals
-      group by product_id, quarter_first_day
-    ) as given
-      on given.product_id = quarters.product_id and quarter_first_day = first_day`,
+    from quarters`,
     [productIds],
   );
   const states = new Map<number, Map<string, ApprovalState>>();

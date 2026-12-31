@@ -60,11 +60,10 @@ function approve(
     }
     if (level === "department" && state.status !== "owner approved") return "refused";
 
-    await client.query(
-      `insert into approvals (product_id, quarter_first_day, up_to_submission_id, level)
-      values ($1, $2, $3, $4)`,
-      [product.id, period.firstDay, upTo, level],
-    );
+    await client.query("insert into approvals (submission_id, level) values ($1, $2)", [
+      upTo,
+      level,
+    ]);
     const name = `${quarterName(period)} of ${product.name} (${product.slug})`;
     await writeLog(
       client,
