@@ -2,6 +2,9 @@
 
 **Status:** accepted, 31 December 2026
 
+This adds to [record 4](0004-periods.md), which says that sending to the same address again replaces the
+figures. That is still true for a PUT.
+
 ## Why
 
 A PUT replaces all figures of a period. That makes a retry safe, and a figure that was sent by mistake
@@ -17,7 +20,8 @@ it is, and all other rules are the same for both.
 
 - Two systems can send figures for the same period, also at the same moment.
 - A PATCH is stored as a new, complete set of figures, so everything that reads figures works as before.
-  The day on which figures were received is that of the last change, for the whole set.
+  The day on which figures were received, and the token that sent them, are those of the last change, for
+  the whole set.
 - Only a PUT can remove a figure.
 
 ## Options we turned down
