@@ -39,7 +39,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
           <section className="panel">
             <h2>Add a product</h2>
             {problem && <p className="missing">The product was not added. {problem}</p>}
-            <form action={addProductAction} className="approve">
+            <form action={addProductAction} className="stack">
               <label className="field">
                 Name
                 <input name="name" required maxLength={100} />

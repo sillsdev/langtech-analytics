@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Header } from "@/app/header";
-import { Notice } from "@/app/review/notice";
+import { Notice } from "@/app/notice";
 import { database } from "@/database/database";
 import { settings } from "@/figures/figures";
 import { requirePerson } from "@/people/sign-in";
@@ -54,7 +54,7 @@ export default async function ProductPage({
               {again === "name" && (
                 <p className="missing">Write a name of 1 to 100 characters, on one line.</p>
               )}
-              <form action={renameProductAction} className="approve">
+              <form action={renameProductAction} className="stack">
                 <input type="hidden" name="product" value={product.slug} />
                 <label className="field">
                   The name that people read
@@ -89,7 +89,7 @@ const Settings = ({ found: { product, settings: chosen } }: { found: Loaded }) =
       A required figure counts as missing when it doesn’t arrive. A change here never changes a
       figure or ends an approval.
     </p>
-    <form action={changeSettingsAction} className="approve">
+    <form action={changeSettingsAction} className="stack">
       <input type="hidden" name="product" value={product.slug} />
       <table className="settings">
         <tbody>

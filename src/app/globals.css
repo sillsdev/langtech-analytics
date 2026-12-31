@@ -303,7 +303,7 @@ header form {
   background: var(--blue-wash);
 }
 
-.menus {
+.row {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -349,7 +349,7 @@ td .badge {
   background: var(--red-wash);
 }
 
-.approve {
+.stack {
   display: flex;
   flex-direction: column;
   align-items: flex-start;

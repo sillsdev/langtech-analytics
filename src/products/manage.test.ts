@@ -125,6 +125,20 @@ describe("who may do what", () => {
     expect(await outcome).toBe("refused");
     expect(await settingOf("downloads")).toBe("required");
   });
+
+  it("is decided before anything waits, so that waiting doesn't show that a product exists", async () => {
+    await addPerson(database, { by: "test", email: "mia@example.org", name: "Mia" });
+    const holder = await database.connect();
+    await holder.query("begin");
+    await holder.query("select from products where id = $1 for update", [maple]);
+    try {
+      // Waiting for the lock would end in an error.
+      expect(await makeToken(database, { by: "mia@example.org", product })).toBe("refused");
+    } finally {
+      await holder.query("rollback");
+      holder.release();
+    }
+  });
 });
 
 describe("the list of products", () => {
@@ -340,18 +354,23 @@ describe("the settings of the metrics", () => {
     expect(await log()).toEqual([]);
   });
 
-  it("stay as they were when the log can't be written", async () => {
+  it("stay as they were when the log can't be written, like everything else", async () => {
+    const { id, token } = await newToken();
     await database.query("alter table log add constraint broken check (false) not valid");
     try {
       await expect(set("downloads", "required", "desired")).rejects.toThrow("broken");
       await expect(makeToken(database, { by, product })).rejects.toThrow("broken");
+      await expect(stopToken(database, { by, product, id })).rejects.toThrow("broken");
+      await expect(renameProduct(database, { by, product, name: "Oak" })).rejects.toThrow("broken");
       await expect(addNewProduct(database, { by, slug: "oak", name: "Oak" })).rejects.toThrow();
     } finally {
       await database.query("alter table log drop constraint broken");
     }
 
     expect(await settingOf("downloads")).toBe("required");
-    expect((await page())?.tokens).toEqual([]);
+    expect((await page())?.tokens).toHaveLength(1);
+    expect(await checkToken(database, token)).toBeDefined();
+    expect((await page())?.product.name).toBe("Maple");
     expect(await listProducts(database)).toHaveLength(2);
   });
 

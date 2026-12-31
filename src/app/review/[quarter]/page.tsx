@@ -4,12 +4,12 @@ import { notFound } from "next/navigation";
 import { writeDay, writeQuarter } from "@/app/format";
 import { Header } from "@/app/header";
 import { Menu } from "@/app/menu";
+import { Notice } from "@/app/notice";
 import { Status } from "@/app/status";
 import { database } from "@/database/database";
 import { loadOverview } from "@/figures/review";
 import { requirePerson } from "@/people/sign-in";
 import { quarterName } from "@/periods/period";
-import { Notice } from "../notice";
 
 export const metadata: Metadata = { title: "Review" };
 

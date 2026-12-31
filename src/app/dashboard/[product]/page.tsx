@@ -56,7 +56,7 @@ export default async function ProductDashboardPage({
         <section className="panel">
           <div className="title">
             <h2>{title}</h2>
-            <div className="menus">
+            <div className="row">
               <Menu
                 label="Metric"
                 chosen={name}

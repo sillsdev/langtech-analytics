@@ -1,7 +1,7 @@
 import { writeDay, writeNumber } from "@/app/format";
+import { Notice } from "@/app/notice";
 import type { Review } from "@/figures/review";
 import { quarterName } from "@/periods/period";
-import { Notice } from "../../notice";
 import { approveAsDepartmentAction, approveAsOwnerAction, reopenAction } from "./actions";
 
 interface Props {
@@ -52,7 +52,7 @@ export function Approval({ review, again }: Props) {
             {missing.length > 0 &&
               " Missing figures can still be sent until the department approves, but the quarter then needs your approval again."}
           </p>
-          <form action={approveAsOwnerAction} className="approve">
+          <form action={approveAsOwnerAction} className="stack">
             <Seen review={review} />
             {missing.length > 0 && (
               <label>
@@ -83,7 +83,7 @@ export function Approval({ review, again }: Props) {
               </strong>
             )}
           </p>
-          <form action={approveAsDepartmentAction} className="approve">
+          <form action={approveAsDepartmentAction} className="stack">
             <Seen review={review} />
             <button className="primary">Approve for outside SIL</button>
           </form>
@@ -99,7 +99,7 @@ export function Approval({ review, again }: Props) {
           {again === "reason" && (
             <p className="missing">Write a reason of 1 to 500 characters, on one line.</p>
           )}
-          <form action={reopenAction} className="approve">
+          <form action={reopenAction} className="stack">
             <Quarter review={review} />
             <input type="hidden" name="finalSince" value={approval.finalSince} />
             <label className="field">

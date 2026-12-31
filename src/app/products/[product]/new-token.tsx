@@ -7,15 +7,18 @@ import { makeTokenAction } from "../actions";
  * Makes a token and shows it. It is only in the memory of this page, so it is gone when someone leaves
  * the page or loads it again.
  */
-export function NewToken({ product }: { product: string }) {
-  const [made, setMade] = useState<{ id: number; token: string }>();
+export function NewToken({ product, withdrawn }: { product: string; withdrawn: number[] }) {
+  const [last, setLast] = useState<{ id: number; token: string }>();
   const [copied, setCopied] = useState<"yes" | "failed">();
   const [isBusy, startTransition] = useTransition();
+
+  // A token that no longer works is of no use to anyone.
+  const made = last && !withdrawn.includes(last.id) ? last : undefined;
 
   const make = () => {
     startTransition(async () => {
       const next = await makeTokenAction(product);
-      setMade(next);
+      setLast(next);
       setCopied(undefined);
     });
   };
@@ -29,8 +32,8 @@ export function NewToken({ product }: { product: string }) {
   };
 
   return (
-    <div className="approve">
-      <div role="status" className="approve">
+    <div className="stack">
+      <div role="status" className="stack">
         {made && (
           <>
             <p>
@@ -42,7 +45,7 @@ export function NewToken({ product }: { product: string }) {
         )}
       </div>
       {made && (
-        <div className="menus">
+        <div className="row">
           <button type="button" className="primary" onClick={() => void copy(made.token)}>
             Copy token
           </button>

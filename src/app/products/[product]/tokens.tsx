@@ -35,7 +35,7 @@ export const Tokens = ({ product, tokens }: { product: string; tokens: ListedTok
                   ) : (
                     <details>
                       <summary>Withdraw…</summary>
-                      <form action={withdrawTokenAction} className="approve">
+                      <form action={withdrawTokenAction} className="stack">
                         <p>Sending with token {id} stops at once.</p>
                         <input type="hidden" name="product" value={product} />
                         <input type="hidden" name="id" value={id} />
@@ -50,6 +50,9 @@ export const Tokens = ({ product, tokens }: { product: string; tokens: ListedTok
         </table>
       </div>
     )}
-    <NewToken product={product} />
+    <NewToken
+      product={product}
+      withdrawn={tokens.filter(({ withdrawn_at }) => withdrawn_at).map(({ id }) => id)}
+    />
   </section>
 );

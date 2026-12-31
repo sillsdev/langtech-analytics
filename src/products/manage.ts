@@ -52,12 +52,12 @@ export async function loadProduct(database: Pool, { roles, product: slug, now }:
   const product = await findProduct(database, slug);
   if (!product) return undefined;
 
-  const chosen = (await metricSettings(database, [product.id])).get(product.id) ?? {};
+  const settingOf = await loadSettings(database, product.id);
   const last = lastEndedQuarter(now);
   const [from, until] = [moveQuarter(last, -1), moveQuarter(last, 1)];
   const sent = (await figuresBetween(database, [product.id], from, until)).get(product.id) ?? [];
   const settings = metrics.map((metric) => {
-    const setting: Setting = chosen[metric] ?? "required";
+    const setting = settingOf(metric);
     const isSentAnyway =
       setting === "not applicable" && sent.some(({ figures }) => figures[metric] !== undefined);
     return { metric, name: metricDetails[metric].name, setting, isSentAnyway };
@@ -87,7 +87,7 @@ export function addNewProduct(database: Pool, { by, slug, name: typed }: NewProd
       [slug, name],
     );
     if (rowCount === 0) return "address taken";
-    await writeLog(client, by, `added the product ${name} (${slug})`);
+    await writeLog(client, by, `added the product ${nameOf({ name, slug })}`);
     return "added";
   });
 }
@@ -154,8 +154,7 @@ export async function changeSettings(
     if (from !== to) changes.push({ metric, from, to });
   }
   return changeProduct(database, change, mayChangeSettings, async (client, product) => {
-    const current = (await metricSettings(client, [product.id])).get(product.id) ?? {};
-    const settingOf = (metric: Metric) => current[metric] ?? "required";
+    const settingOf = await loadSettings(client, product.id);
     // Someone else can have made the same change, and then there is nothing left to do.
     const open = changes.filter(({ metric, to }) => settingOf(metric) !== to);
     if (open.some(({ metric, from }) => settingOf(metric) !== from)) return "changed since";
@@ -171,6 +170,12 @@ export async function changeSettings(
     }
     return "saved";
   });
+}
+
+/** Finds the setting of each metric of a product. Only the ones that are not required are stored. */
+async function loadSettings(database: Pool | PoolClient, productId: number) {
+  const stored = (await metricSettings(database, [productId])).get(productId) ?? {};
+  return (metric: Metric): Setting => stored[metric] ?? "required";
 }
 
 async function storeSetting(client: PoolClient, productId: number, metric: Metric, to: Setting) {
@@ -196,11 +201,13 @@ function changeProduct<Result>(
   work: (client: PoolClient, product: Product) => Promise<Result>,
 ): Promise<Result | "refused"> {
   return transaction(database, async (client) => {
+    // Before the product is looked up, or waiting would show someone that it exists.
+    if (!mayChange(await rolesOf(client, by))) return "refused";
     const { rows } = await client.query<Product>(
       "select id, slug, name from products where slug = $1 for update",
       [slug],
     );
-    // Only now, because someone can lose their role while this waits.
+    // And again, because someone can lose their role while this waits.
     if (!rows[0] || !mayChange(await rolesOf(client, by))) return "refused";
     return work(client, rows[0]);
   });
@@ -210,4 +217,4 @@ const isSlug = (text: string) => text.length <= 50 && /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 const isName = (text: string) => isPlainLine(text, 100);
 
-const nameOf = ({ name, slug }: Product) => `${name} (${slug})`;
+const nameOf = ({ name, slug }: Omit<Product, "id">) => `${name} (${slug})`;
